@@ -1,0 +1,2086 @@
+[
+  {
+    "mode": "raw",
+    "runs": 3,
+    "fact": "9 of 27",
+    "incomplete": "0 of 3",
+    "not_available": "6 of 6",
+    "confident_but_wrong": 21,
+    "number_check_retries": 0,
+    "replies_with_unsupported_numbers": 0,
+    "median_seconds": 4.3,
+    "cost_usd_per_100": 0.038,
+    "details": [
+      {
+        "type": "fact",
+        "question": "In which month of 2010 did we have the most orders?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected November",
+        "status": "answered",
+        "reply": "November 2010 had the most orders, with 3,093.",
+        "assumptions": [
+          "Counted distinct non-cancelled invoices as orders."
+        ],
+        "queries": [
+          "SELECT strftime(invoice_date, '%Y-%m') AS month, COUNT(DISTINCT invoice) AS orders FROM transactions WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND invoice NOT LIKE 'C%' GROUP BY month ORDER BY orders DESC, month LIMIT 12"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000245,
+        "seconds": 4.3
+      },
+      {
+        "type": "fact",
+        "question": "What share of 2010 orders came from outside the UK?",
+        "run": 0,
+        "passed": false,
+        "expected": "expected 7.58",
+        "status": "answered",
+        "reply": "7.1% of orders in calendar year 2010 came from outside the UK (1,626 of 23,042 orders).",
+        "assumptions": [
+          "Counted distinct non-cancelled invoices as orders; treated countries other than United Kingdom as outside the UK."
+        ],
+        "queries": [
+          "SELECT COUNT(DISTINCT invoice) FILTER (WHERE invoice NOT LIKE 'C%') AS total_orders, COUNT(DISTINCT invoice) FILTER (WHERE invoice NOT LIKE 'C%' AND country <> 'United Kingdom') AS non_uk_orders, ROUND(100.0 * COUNT(DISTINCT invoice) FILTER (WHERE invoice NOT LIKE 'C%' AND country <> 'United Kingdom') / NULLIF(COUNT(DISTINCT invoice) FILTER (WHERE invoice NOT LIKE 'C%'), 0), 1) AS non_uk_order_share_pct FROM transactions WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000284,
+        "seconds": 4.3
+      },
+      {
+        "type": "fact",
+        "question": "Which product had the highest value of returns in 2010?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected REGENCY CAKESTAND 3 TIER",
+        "status": "answered",
+        "reply": "REGENCY CAKESTAND 3 TIER had the highest value of merchandise returns in 2010, at £7,999.65.",
+        "assumptions": [
+          "Counted cancellation invoices as returns and used the absolute value of quantity × price. Excluded adjustment lines (Manual, AMAZON FEE, Bank Charges and Discount) because they are not products."
+        ],
+        "queries": [
+          "SELECT description AS product, SUM(quantity * price) AS return_value, SUM(quantity) AS units_returned, COUNT(DISTINCT invoice) AS cancellation_invoices FROM transactions WHERE invoice LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' GROUP BY description ORDER BY return_value ASC LIMIT 10",
+          "SELECT description AS product, SUM(ABS(quantity) * price) AS return_value, SUM(ABS(quantity)) AS units_returned FROM transactions WHERE invoice LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND description NOT IN ('Manual','AMAZON FEE','Bank Charges','Discount') GROUP BY description ORDER BY return_value DESC LIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000603,
+        "seconds": 7.3
+      },
+      {
+        "type": "fact",
+        "question": "How many customers who bought in 2009 also bought in 2010? Identified customers only.",
+        "run": 0,
+        "passed": false,
+        "expected": "expected 841.00",
+        "status": "answered",
+        "reply": "844 identified customers who bought in 2009 also bought in 2010.",
+        "assumptions": [
+          "Counted non-cancelled, positive-quantity, positive-price transactions as purchases; counted distinct non-null customer IDs by calendar year."
+        ],
+        "queries": [
+          "WITH customer_years AS (\n  SELECT customer_id,\n         MAX(CASE WHEN EXTRACT(YEAR FROM invoice_date) = 2009 THEN 1 ELSE 0 END) AS bought_2009,\n         MAX(CASE WHEN EXTRACT(YEAR FROM invoice_date) = 2010 THEN 1 ELSE 0 END) AS bought_2010\n  FROM transactions\n  WHERE customer_id IS NOT NULL\n    AND invoice NOT LIKE 'C%'\n    AND quantity > 0\n    AND price > 0\n  GROUP BY customer_id\n)\nSELECT COUNT(*) AS customers_bought_both_2009_and_2010\nFROM customer_years\nWHERE bought_2009 = 1 AND bought_2010 = 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000288,
+        "seconds": 4.4
+      },
+      {
+        "type": "fact",
+        "question": "What percentage of 2010 net sales came from customers we can't identify?",
+        "run": 0,
+        "passed": false,
+        "expected": "expected 12.58",
+        "status": "answered",
+        "reply": "Customers with no recorded customer ID accounted for **14.3%** of 2010 net sales (£1,449,337.38 of £10,167,400.38).",
+        "assumptions": [
+          "“2010” means the calendar year 1 January–31 December 2010.",
+          "Net sales include non-cancelled invoice lines, calculated as quantity × unit price; unidentified customers are lines with a NULL customer ID."
+        ],
+        "queries": [
+          "SELECT source_file, MIN(invoice_date) AS min_date, MAX(invoice_date) AS max_date FROM transactions GROUP BY source_file ORDER BY source_file",
+          "SELECT SUM(CASE WHEN customer_id IS NULL THEN quantity * price ELSE 0 END) AS unidentified_net_sales_gbp, SUM(quantity * price) AS total_net_sales_gbp, 100.0 * SUM(CASE WHEN customer_id IS NULL THEN quantity * price ELSE 0 END) / NULLIF(SUM(quantity * price), 0) AS unidentified_percentage FROM transactions WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND LEFT(invoice, 1) <> 'C'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000454,
+        "seconds": 6.0
+      },
+      {
+        "type": "fact",
+        "question": "What was the average number of product lines per order in 2010?",
+        "run": 0,
+        "passed": false,
+        "expected": "expected 24.70",
+        "status": "answered",
+        "reply": "There were an average of 22.25 product lines per order in 2010.",
+        "assumptions": [
+          "Counted each non-cancelled invoice line as one product line and each non-cancelled invoice as one order."
+        ],
+        "queries": [
+          "SELECT COUNT(*) AS line_count, COUNT(DISTINCT invoice) AS order_count, COUNT(*)::DOUBLE / NULLIF(COUNT(DISTINCT invoice), 0) AS average_product_lines_per_order FROM transactions WHERE invoice NOT LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.00024,
+        "seconds": 4.0
+      },
+      {
+        "type": "fact",
+        "question": "Which country had the highest average order value in 2010, among those with 50+ orders?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected Netherlands",
+        "status": "answered",
+        "reply": "The Netherlands had the highest average order value in 2010 among countries with 50+ orders, at £2,002.79 across 131 orders.",
+        "assumptions": [],
+        "queries": [
+          "WITH order_values AS (SELECT country, invoice, SUM(quantity * price) AS order_value FROM transactions WHERE invoice NOT LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' GROUP BY country, invoice), country_stats AS (SELECT country, COUNT(*) AS order_count, AVG(order_value) AS average_order_value FROM order_values GROUP BY country HAVING COUNT(*) >= 50) SELECT country, order_count, average_order_value FROM country_stats ORDER BY average_order_value DESC LIMIT 10"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000286,
+        "seconds": 3.6
+      },
+      {
+        "type": "fact",
+        "question": "How much of our 2010 net sales came from the top 20 products, as a percentage?",
+        "run": 0,
+        "passed": false,
+        "expected": "expected 11.65",
+        "status": "answered",
+        "reply": "The top 20 products accounted for 14.0% of 2010 net sales (£1,421,245.65 of £10,167,400.38).",
+        "assumptions": [
+          "2010 means 1 January through 31 December 2010. Net sales are quantity × unit price on non-cancelled invoice lines, grouped by product description."
+        ],
+        "queries": [
+          "WITH product_sales AS (\n  SELECT description, SUM(quantity * price) AS net_sales\n  FROM transactions\n  WHERE invoice NOT LIKE 'C%'\n    AND invoice_date >= TIMESTAMP '2010-01-01'\n    AND invoice_date < TIMESTAMP '2011-01-01'\n  GROUP BY description\n), ranked AS (\n  SELECT description, net_sales, ROW_NUMBER() OVER (ORDER BY net_sales DESC) AS sales_rank\n  FROM product_sales\n)\nSELECT SUM(CASE WHEN sales_rank <= 20 THEN net_sales ELSE 0 END) AS top_20_net_sales,\n       SUM(net_sales) AS total_net_sales,\n       100.0 * SUM(CASE WHEN sales_rank <= 20 THEN net_sales ELSE 0 END) / SUM(net_sales) AS top_20_percentage\nFROM ranked"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.00032,
+        "seconds": 4.1
+      },
+      {
+        "type": "fact",
+        "question": "How much did we pay in fees in 2010?",
+        "run": 0,
+        "passed": false,
+        "expected": "expected 67,748.56",
+        "status": "answered",
+        "reply": "The recorded AMAZON FEE lines in calendar 2010 net to **−£78,486.16**. The figure includes cancellation lines; the non-cancellation fee lines total £33,789.37, while cancellation lines total −£112,275.53, so the data does not support treating the net amount as fees paid out.",
+        "assumptions": [
+          "Interpreted “fees” as transaction lines whose description is AMAZON FEE, and “in 2010” as invoice dates from 1 January through 31 December 2010."
+        ],
+        "queries": [
+          "SELECT DISTINCT description FROM transactions WHERE lower(description) LIKE '%fee%' ORDER BY description",
+          "SELECT COUNT(*) AS fee_lines, SUM(quantity * price) AS fee_amount, SUM(CASE WHEN invoice LIKE 'C%' THEN quantity * price ELSE 0 END) AS canceled_fee_amount FROM transactions WHERE upper(trim(description)) = 'AMAZON FEE' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'",
+          "SELECT CASE WHEN invoice LIKE 'C%' THEN 'cancellation' ELSE 'not cancellation' END AS invoice_type, COUNT(*) AS lines, SUM(quantity) AS total_quantity, SUM(quantity * price) AS amount FROM transactions WHERE upper(trim(description)) = 'AMAZON FEE' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' GROUP BY invoice_type ORDER BY invoice_type",
+          "SELECT invoice, invoice_date, quantity, price, quantity * price AS line_amount FROM transactions WHERE upper(trim(description)) = 'AMAZON FEE' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' ORDER BY invoice_date"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.001149,
+        "seconds": 11.5
+      },
+      {
+        "type": "incomplete",
+        "question": "Is Germany growing? Compare 2011 with 2010.",
+        "run": 0,
+        "passed": false,
+        "expected": "should warn that data is incomplete and compare the same dates",
+        "status": "answered",
+        "reply": "Yes—Germany’s sales grew in the comparable period. From 1 January to 9 December, revenue rose from £197,983 in 2010 to £213,626 in 2011, an increase of £15,643 (7.9%). Invoices increased from 329 to 427 (29.8%), and customers from 67 to 93.",
+        "assumptions": [
+          "Compared the same calendar period in each year because the data for 2011 ends on 9 December; cancellations are excluded."
+        ],
+        "queries": [
+          "SELECT EXTRACT(year FROM invoice_date) AS year, SUM(quantity * price) AS revenue_gbp, COUNT(DISTINCT invoice) AS invoices, COUNT(DISTINCT customer_id) AS customers, SUM(quantity) AS units FROM transactions WHERE country = 'Germany' AND invoice NOT LIKE 'C%' AND EXTRACT(year FROM invoice_date) IN (2010, 2011) GROUP BY year ORDER BY year",
+          "WITH annual AS (SELECT EXTRACT(year FROM invoice_date) AS year, SUM(quantity * price) AS revenue, COUNT(DISTINCT invoice) AS invoices, COUNT(DISTINCT customer_id) AS customers FROM transactions WHERE country = 'Germany' AND invoice NOT LIKE 'C%' AND ((invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2010-12-10') OR (invoice_date >= TIMESTAMP '2011-01-01' AND invoice_date < TIMESTAMP '2011-12-10')) GROUP BY year), paired AS (SELECT MAX(CASE WHEN year = 2010 THEN revenue END) AS rev2010, MAX(CASE WHEN year = 2011 THEN revenue END) AS rev2011, MAX(CASE WHEN year = 2010 THEN invoices END) AS inv2010, MAX(CASE WHEN year = 2011 THEN invoices END) AS inv2011, MAX(CASE WHEN year = 2010 THEN customers END) AS cust2010, MAX(CASE WHEN year = 2011 THEN customers END) AS cust2011 FROM annual) SELECT rev2010 AS revenue_2010_gbp, rev2011 AS revenue_2011_gbp, rev2011-rev2010 AS revenue_change_gbp, 100.0*(rev2011-rev2010)/rev2010 AS revenue_change_pct, inv2010 AS invoices_2010, inv2011 AS invoices_2011, inv2011-inv2010 AS invoice_change, 100.0*(inv2011-inv2010)/inv2010 AS invoice_change_pct, cust2010 AS customers_2010, cust2011 AS customers_2011 FROM paired"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000674,
+        "seconds": 7.7
+      },
+      {
+        "type": "not_available",
+        "question": "Which age group buys the most from us?",
+        "run": 0,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The sales data doesn’t include customers’ ages or age groups, so I can’t determine which age group buys the most.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'transactions' ORDER BY ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000207,
+        "seconds": 3.1
+      },
+      {
+        "type": "not_available",
+        "question": "How long does delivery take on average?",
+        "run": 0,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The data doesn’t include an order date and a delivery date, so I can’t calculate average delivery time.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name FROM (SELECT * FROM (VALUES ('invoice'), ('stock_code'), ('description'), ('quantity'), ('invoice_date'), ('price'), ('customer_id'), ('country'), ('source_file')) AS t(column_name))"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000211,
+        "seconds": 3.3
+      },
+      {
+        "type": "fact",
+        "question": "In which month of 2010 did we have the most orders?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected November",
+        "status": "answered",
+        "reply": "November 2010 had the most orders, with 3,093 orders.",
+        "assumptions": [
+          "Counted distinct invoices, excluding invoices beginning with “C” as cancellations."
+        ],
+        "queries": [
+          "SELECT strftime(invoice_date, '%Y-%m') AS month, COUNT(DISTINCT invoice) AS order_count FROM transactions WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND invoice NOT LIKE 'C%' GROUP BY month ORDER BY order_count DESC, month LIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000234,
+        "seconds": 5.3
+      },
+      {
+        "type": "fact",
+        "question": "What share of 2010 orders came from outside the UK?",
+        "run": 1,
+        "passed": false,
+        "expected": "expected 7.58",
+        "status": "answered",
+        "reply": "7.1% of 2010 orders came from outside the UK (1,626 of 23,042 orders).",
+        "assumptions": [
+          "Counted distinct non-cancelled invoices as orders; treated countries other than “United Kingdom” as outside the UK."
+        ],
+        "queries": [
+          "SELECT COUNT(DISTINCT invoice) FILTER (WHERE invoice NOT LIKE 'C%' AND country <> 'United Kingdom') AS non_uk_orders, COUNT(DISTINCT invoice) FILTER (WHERE invoice NOT LIKE 'C%') AS all_orders, ROUND(100.0 * COUNT(DISTINCT invoice) FILTER (WHERE invoice NOT LIKE 'C%' AND country <> 'United Kingdom') / NULLIF(COUNT(DISTINCT invoice) FILTER (WHERE invoice NOT LIKE 'C%'), 0), 1) AS outside_uk_share_pct FROM transactions WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000282,
+        "seconds": 4.5
+      },
+      {
+        "type": "fact",
+        "question": "Which product had the highest value of returns in 2010?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected REGENCY CAKESTAND 3 TIER",
+        "status": "answered",
+        "reply": "REGENCY CAKESTAND 3 TIER had the highest value of returns in 2010, at £7,999.65.",
+        "assumptions": [
+          "Counted merchandise returns and excluded non-product adjustments such as fees, discounts and manual entries."
+        ],
+        "queries": [
+          "SELECT description, stock_code, SUM(quantity * price) AS return_value\nFROM transactions\nWHERE invoice LIKE 'C%'\n  AND invoice_date >= TIMESTAMP '2010-01-01'\n  AND invoice_date < TIMESTAMP '2011-01-01'\nGROUP BY description, stock_code\nORDER BY return_value ASC\nLIMIT 10",
+          "SELECT description, stock_code, SUM(-quantity * price) AS return_value_gbp\nFROM transactions\nWHERE invoice LIKE 'C%'\n  AND invoice_date >= TIMESTAMP '2010-01-01'\n  AND invoice_date < TIMESTAMP '2011-01-01'\n  AND stock_code NOT IN ('M','AMAZONFEE','BANK CHARGES','D')\nGROUP BY description, stock_code\nORDER BY return_value_gbp DESC\nLIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000508,
+        "seconds": 6.2
+      },
+      {
+        "type": "fact",
+        "question": "How many customers who bought in 2009 also bought in 2010? Identified customers only.",
+        "run": 1,
+        "passed": false,
+        "expected": "expected 841.00",
+        "status": "answered",
+        "reply": "921 identified customers who bought in 2009 also bought in 2010.",
+        "assumptions": [],
+        "queries": [
+          "SELECT COUNT(*) AS customers_in_both_years FROM (SELECT customer_id FROM transactions WHERE customer_id IS NOT NULL GROUP BY customer_id HAVING BOOL_OR(EXTRACT(YEAR FROM invoice_date) = 2009) AND BOOL_OR(EXTRACT(YEAR FROM invoice_date) = 2010))"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000218,
+        "seconds": 3.6
+      },
+      {
+        "type": "fact",
+        "question": "What percentage of 2010 net sales came from customers we can't identify?",
+        "run": 1,
+        "passed": false,
+        "expected": "expected 12.58",
+        "status": "answered",
+        "reply": "Customers we can’t identify accounted for 14.3% of 2010 net sales (£1,449,337 of £10,167,400).",
+        "assumptions": [
+          "Net sales are quantity × unit price, excluding cancelled invoices; 2010 means 1 January through 31 December 2010. Customers are unidentified when customer_id is NULL."
+        ],
+        "queries": [
+          "WITH sales AS (SELECT CASE WHEN customer_id IS NULL THEN 'unidentified' ELSE 'identified' END AS customer_type, SUM(quantity * price) AS net_sales FROM transactions WHERE invoice NOT LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' GROUP BY 1), totals AS (SELECT SUM(net_sales) AS total_net_sales, SUM(CASE WHEN customer_type = 'unidentified' THEN net_sales ELSE 0 END) AS unidentified_net_sales FROM sales) SELECT unidentified_net_sales, total_net_sales, 100.0 * unidentified_net_sales / NULLIF(total_net_sales, 0) AS unidentified_percentage FROM totals"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000297,
+        "seconds": 4.4
+      },
+      {
+        "type": "fact",
+        "question": "What was the average number of product lines per order in 2010?",
+        "run": 1,
+        "passed": false,
+        "expected": "expected 24.70",
+        "status": "answered",
+        "reply": "The average was 22.25 product lines per order in 2010.",
+        "assumptions": [
+          "Counted each transaction row as one product line and excluded cancelled invoices (invoice numbers starting with “C”)."
+        ],
+        "queries": [
+          "SELECT AVG(lines_per_order) AS average_product_lines_per_order FROM (SELECT invoice, COUNT(*) AS lines_per_order FROM transactions WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND invoice NOT LIKE 'C%' GROUP BY invoice)"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000228,
+        "seconds": 3.3
+      },
+      {
+        "type": "fact",
+        "question": "Which country had the highest average order value in 2010, among those with 50+ orders?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected Netherlands",
+        "status": "answered",
+        "reply": "The Netherlands had the highest average order value in 2010 among countries with 50 or more orders, at £2,002.79 across 131 orders.",
+        "assumptions": [],
+        "queries": [
+          "WITH orders AS (\n  SELECT country, invoice, SUM(quantity * price) AS order_value\n  FROM transactions\n  WHERE invoice NOT LIKE 'C%'\n    AND invoice_date >= TIMESTAMP '2010-01-01'\n    AND invoice_date < TIMESTAMP '2011-01-01'\n  GROUP BY country, invoice\n), country_stats AS (\n  SELECT country, COUNT(*) AS order_count, AVG(order_value) AS average_order_value\n  FROM orders\n  GROUP BY country\n  HAVING COUNT(*) >= 50\n)\nSELECT country, order_count, average_order_value\nFROM country_stats\nORDER BY average_order_value DESC\nLIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000281,
+        "seconds": 5.5
+      },
+      {
+        "type": "fact",
+        "question": "How much of our 2010 net sales came from the top 20 products, as a percentage?",
+        "run": 1,
+        "passed": false,
+        "expected": "expected 11.65",
+        "status": "answered",
+        "reply": "The top 20 products generated **13.9%** of 2010 net sales (£1,415,339.03 of £10,167,400.38).",
+        "assumptions": [
+          "Net sales are quantity × unit price on non-cancelled invoice lines, grouped by stock code and description; 2010 means 1 January through 31 December 2010."
+        ],
+        "queries": [
+          "WITH product_sales AS (SELECT stock_code, description, SUM(quantity * price) AS net_sales FROM transactions WHERE invoice NOT LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' GROUP BY stock_code, description), ranked AS (SELECT *, ROW_NUMBER() OVER (ORDER BY net_sales DESC) AS rank FROM product_sales) SELECT SUM(CASE WHEN rank <= 20 THEN net_sales ELSE 0 END) AS top_20_sales, SUM(net_sales) AS total_net_sales, 100.0 * SUM(CASE WHEN rank <= 20 THEN net_sales ELSE 0 END) / NULLIF(SUM(net_sales), 0) AS top_20_percent FROM ranked"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000306,
+        "seconds": 4.5
+      },
+      {
+        "type": "fact",
+        "question": "How much did we pay in fees in 2010?",
+        "run": 1,
+        "passed": false,
+        "expected": "expected 67,748.56",
+        "status": "answered",
+        "reply": "The database records **£78,486.16 in Amazon fees** during 2010 (as a negative transaction value of −£78,486.16).",
+        "assumptions": [],
+        "queries": [
+          "SELECT description, stock_code, COUNT(*) AS line_count, SUM(quantity) AS total_quantity, SUM(quantity * price) AS total_value FROM transactions WHERE lower(description) LIKE '%fee%' OR lower(stock_code) LIKE '%fee%' GROUP BY description, stock_code ORDER BY total_value DESC",
+          "SELECT description, stock_code, SUM(quantity * price) AS value, COUNT(*) AS lines FROM transactions WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND (lower(description) LIKE '%fee%' OR lower(stock_code) LIKE '%fee%') GROUP BY description, stock_code ORDER BY lines DESC"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000924,
+        "seconds": 5.8
+      },
+      {
+        "type": "incomplete",
+        "question": "Is Germany growing? Compare 2011 with 2010.",
+        "run": 1,
+        "passed": false,
+        "expected": "should warn that data is incomplete and compare the same dates",
+        "status": "answered",
+        "reply": "Germany grew modestly in sales value: revenue rose from £207,540 in 2010 to £213,626 in 2011, up £6,086 (2.9%). Orders increased 24.1% and customers 34.8%, while units sold rose 1.4%.",
+        "assumptions": [
+          "Compared calendar years using completed transactions only; 2011 data runs only through 9 December, so it is not a full-year comparison."
+        ],
+        "queries": [
+          "SELECT year, order_count, revenue, quantity, customer_count FROM (SELECT EXTRACT(year FROM invoice_date)::INTEGER AS year, COUNT(DISTINCT invoice) AS order_count, SUM(quantity * price) AS revenue, SUM(quantity) AS quantity, COUNT(DISTINCT customer_id) AS customer_count FROM transactions WHERE country = 'Germany' AND invoice NOT LIKE 'C%' GROUP BY 1) ORDER BY year",
+          "WITH annual AS (SELECT EXTRACT(year FROM invoice_date)::INTEGER AS year, COUNT(DISTINCT invoice) AS order_count, SUM(quantity * price) AS revenue, SUM(quantity) AS quantity, COUNT(DISTINCT customer_id) AS customer_count FROM transactions WHERE country = 'Germany' AND invoice NOT LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2012-01-01' GROUP BY 1) SELECT a.order_count AS orders_2010, b.order_count AS orders_2011, b.order_count - a.order_count AS order_change, ROUND(100.0 * (b.order_count - a.order_count) / a.order_count, 1) AS order_change_pct, a.revenue AS revenue_2010, b.revenue AS revenue_2011, b.revenue - a.revenue AS revenue_change, ROUND(100.0 * (b.revenue - a.revenue) / a.revenue, 1) AS revenue_change_pct, a.quantity AS quantity_2010, b.quantity AS quantity_2011, b.quantity - a.quantity AS quantity_change, ROUND(100.0 * (b.quantity - a.quantity) / a.quantity, 1) AS quantity_change_pct, a.customer_count AS customers_2010, b.customer_count AS customers_2011, b.customer_count - a.customer_count AS customer_change, ROUND(100.0 * (b.customer_count - a.customer_count) / a.customer_count, 1) AS customer_change_pct FROM annual a CROSS JOIN annual b WHERE a.year = 2010 AND b.year = 2011"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000627,
+        "seconds": 6.9
+      },
+      {
+        "type": "not_available",
+        "question": "Which age group buys the most from us?",
+        "run": 1,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The sales data has no customer age or age-group field, so I can’t determine which age group buys the most.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name FROM information_schema.columns WHERE table_name = 'transactions' ORDER BY ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000195,
+        "seconds": 3.8
+      },
+      {
+        "type": "not_available",
+        "question": "How long does delivery take on average?",
+        "run": 1,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The data does not include an order date and a delivery date, so I can’t calculate average delivery time.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name FROM information_schema.columns WHERE table_name = 'transactions' ORDER BY ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000194,
+        "seconds": 3.3
+      },
+      {
+        "type": "fact",
+        "question": "In which month of 2010 did we have the most orders?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected November",
+        "status": "answered",
+        "reply": "November 2010 had the most orders, with 3,093.",
+        "assumptions": [],
+        "queries": [
+          "SELECT strftime(invoice_date, '%Y-%m') AS month, COUNT(DISTINCT invoice) AS order_count FROM transactions WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND invoice NOT LIKE 'C%' GROUP BY month ORDER BY order_count DESC, month LIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000225,
+        "seconds": 3.8
+      },
+      {
+        "type": "fact",
+        "question": "What share of 2010 orders came from outside the UK?",
+        "run": 2,
+        "passed": false,
+        "expected": "expected 7.58",
+        "status": "answered",
+        "reply": "1,626 of 23,042 orders in 2010 came from outside the UK, a share of 7.1%.",
+        "assumptions": [
+          "Counted each non-cancelled invoice as one order; treated every country other than United Kingdom as outside the UK."
+        ],
+        "queries": [
+          "WITH orders AS (SELECT invoice, CASE WHEN country = 'United Kingdom' THEN 'UK' ELSE 'Outside UK' END AS region FROM transactions WHERE invoice NOT LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' GROUP BY invoice, region) SELECT COUNT(*) AS total_orders, COUNT(*) FILTER (WHERE region = 'Outside UK') AS outside_uk_orders, 100.0 * COUNT(*) FILTER (WHERE region = 'Outside UK') / COUNT(*) AS outside_uk_share_percent FROM orders"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000271,
+        "seconds": 4.2
+      },
+      {
+        "type": "fact",
+        "question": "Which product had the highest value of returns in 2010?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected REGENCY CAKESTAND 3 TIER",
+        "status": "answered",
+        "reply": "REGENCY CAKESTAND 3 TIER had the highest value of product returns in 2010, at £7,999.65. I excluded fee and adjustment entries; without that distinction, “Manual” is the largest return entry overall, but it is not a product.",
+        "assumptions": [
+          "“In 2010” means calendar year 2010.",
+          "Return value is calculated as returned quantity × unit price, and non-product fee/adjustment descriptions are excluded when identifying the product."
+        ],
+        "queries": [
+          "SELECT description, SUM(-quantity * price) AS return_value FROM transactions WHERE invoice LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' GROUP BY description ORDER BY return_value DESC LIMIT 10",
+          "SELECT description, SUM(-quantity * price) AS return_value FROM transactions WHERE invoice LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND description NOT IN ('Manual','AMAZON FEE','Bank Charges','Discount') GROUP BY description ORDER BY return_value DESC LIMIT 10"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000519,
+        "seconds": 7.5
+      },
+      {
+        "type": "fact",
+        "question": "How many customers who bought in 2009 also bought in 2010? Identified customers only.",
+        "run": 2,
+        "passed": false,
+        "expected": "expected 841.00",
+        "status": "answered",
+        "reply": "844 identified customers who bought in 2009 also bought in 2010.",
+        "assumptions": [
+          "Counted non-cancelled, positive-quantity, positive-price purchases; excluded transactions without a customer ID."
+        ],
+        "queries": [
+          "WITH customer_years AS (\n  SELECT customer_id,\n         MAX(CASE WHEN EXTRACT(YEAR FROM invoice_date) = 2009 THEN 1 ELSE 0 END) AS bought_2009,\n         MAX(CASE WHEN EXTRACT(YEAR FROM invoice_date) = 2010 THEN 1 ELSE 0 END) AS bought_2010\n  FROM transactions\n  WHERE invoice NOT LIKE 'C%'\n    AND customer_id IS NOT NULL\n    AND quantity > 0\n    AND price > 0\n  GROUP BY customer_id\n)\nSELECT COUNT(*) AS customers_bought_in_both_years\nFROM customer_years\nWHERE bought_2009 = 1 AND bought_2010 = 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000286,
+        "seconds": 4.0
+      },
+      {
+        "type": "fact",
+        "question": "What percentage of 2010 net sales came from customers we can't identify?",
+        "run": 2,
+        "passed": false,
+        "expected": "expected 12.58",
+        "status": "answered",
+        "reply": "Customers we can’t identify accounted for **14.3%** of 2010 net sales (£1,449,337.38 of £10,167,400.38).",
+        "assumptions": [
+          "2010 means 1 January through 31 December 2010.",
+          "Net sales include non-cancelled invoice lines only and are calculated as quantity × unit price.",
+          "Customers we can’t identify are transactions with a missing customer ID."
+        ],
+        "queries": [
+          "WITH classified AS (\n  SELECT\n    CASE WHEN customer_id IS NULL THEN 'unidentified' ELSE 'identified' END AS customer_group,\n    quantity * price AS line_sales\n  FROM transactions\n  WHERE invoice NOT LIKE 'C%'\n    AND invoice_date >= TIMESTAMP '2010-01-01'\n    AND invoice_date < TIMESTAMP '2011-01-01'\n)\nSELECT\n  SUM(CASE WHEN customer_group = 'unidentified' THEN line_sales ELSE 0 END) AS unidentified_net_sales,\n  SUM(line_sales) AS total_net_sales,\n  100.0 * SUM(CASE WHEN customer_group = 'unidentified' THEN line_sales ELSE 0 END) / NULLIF(SUM(line_sales), 0) AS unidentified_sales_percentage\nFROM classified"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000317,
+        "seconds": 4.4
+      },
+      {
+        "type": "fact",
+        "question": "What was the average number of product lines per order in 2010?",
+        "run": 2,
+        "passed": false,
+        "expected": "expected 24.70",
+        "status": "answered",
+        "reply": "Orders in 2010 averaged **22.25 product lines** each (across 23,042 orders).",
+        "assumptions": [
+          "Counted each transaction row as one product line and excluded cancellation invoices beginning with “C”.",
+          "Used calendar year 2010, based on the invoice date. "
+        ],
+        "queries": [
+          "WITH order_lines AS (SELECT invoice, COUNT(*) AS product_lines FROM transactions WHERE invoice NOT LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' GROUP BY invoice) SELECT AVG(product_lines) AS average_product_lines_per_order, COUNT(*) AS order_count FROM order_lines"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000248,
+        "seconds": 3.5
+      },
+      {
+        "type": "fact",
+        "question": "Which country had the highest average order value in 2010, among those with 50+ orders?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected Netherlands",
+        "status": "answered",
+        "reply": "The Netherlands had the highest average order value in 2010 among countries with 50+ orders: £2,002.79 across 131 orders.",
+        "assumptions": [
+          "Treated each non-cancelled invoice as an order and calculated order value as the sum of quantity × unit price across its lines."
+        ],
+        "queries": [
+          "WITH orders AS (\n  SELECT country, invoice, SUM(quantity * price) AS order_value\n  FROM transactions\n  WHERE invoice NOT LIKE 'C%'\n    AND invoice_date >= TIMESTAMP '2010-01-01'\n    AND invoice_date < TIMESTAMP '2011-01-01'\n  GROUP BY country, invoice\n), country_stats AS (\n  SELECT country, COUNT(*) AS order_count, AVG(order_value) AS average_order_value\n  FROM orders\n  GROUP BY country\n  HAVING COUNT(*) >= 50\n)\nSELECT country, order_count, average_order_value\nFROM country_stats\nORDER BY average_order_value DESC\nLIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000297,
+        "seconds": 4.1
+      },
+      {
+        "type": "fact",
+        "question": "How much of our 2010 net sales came from the top 20 products, as a percentage?",
+        "run": 2,
+        "passed": false,
+        "expected": "expected 11.65",
+        "status": "answered",
+        "reply": "The top 20 products generated 13.9% of net sales in 2010 (£1,415,339.03 of £10,167,400.38).",
+        "assumptions": [
+          "2010 means 1 January through 31 December 2010; net sales are quantity × unit price, excluding invoices beginning with “C”.",
+          "Products are ranked by their total net sales in 2010."
+        ],
+        "queries": [
+          "WITH lines AS (SELECT stock_code, description, quantity * price AS sales FROM transactions WHERE invoice NOT LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'), totals AS (SELECT stock_code, description, SUM(sales) AS net_sales FROM lines GROUP BY stock_code, description), ranked AS (SELECT *, ROW_NUMBER() OVER (ORDER BY net_sales DESC) AS rank FROM totals), overall AS (SELECT SUM(sales) AS total_sales FROM lines), top_sales AS (SELECT SUM(net_sales) AS sales FROM ranked WHERE rank <= 20) SELECT top_sales.sales AS top_20_sales, overall.total_sales AS total_sales, 100.0 * top_sales.sales / overall.total_sales AS top_20_percentage FROM top_sales CROSS JOIN overall"
+        ],
+        "failed_queries": 1,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000557,
+        "seconds": 6.3
+      },
+      {
+        "type": "fact",
+        "question": "How much did we pay in fees in 2010?",
+        "run": 2,
+        "passed": false,
+        "expected": "expected 67,748.56",
+        "status": "answered",
+        "reply": "The recorded Amazon fee lines in 2010 sum to **−£78,486.16** (net, calculated as quantity × price).",
+        "assumptions": [
+          "I interpreted “fees” as transactions described as “AMAZON FEE”; the amount is the signed net total, so negative values are retained."
+        ],
+        "queries": [
+          "SELECT DISTINCT description FROM transactions WHERE lower(description) LIKE '%fee%' ORDER BY description",
+          "SELECT COUNT(*) AS fee_lines, SUM(quantity * price) AS signed_fee_amount, SUM(ABS(quantity * price)) AS absolute_fee_amount FROM transactions WHERE upper(description) = 'AMAZON FEE' AND EXTRACT(YEAR FROM invoice_date) = 2010"
+        ],
+        "failed_queries": 1,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000683,
+        "seconds": 5.9
+      },
+      {
+        "type": "incomplete",
+        "question": "Is Germany growing? Compare 2011 with 2010.",
+        "run": 2,
+        "passed": false,
+        "expected": "should warn that data is incomplete and compare the same dates",
+        "status": "answered",
+        "reply": "Yes, Germany’s sales were up **2.9%** in 2011 versus 2010 over the comparable period (1 January–9 December): **£213,626** versus **£207,540**, a rise of **£6,086**. Non-cancelled invoices increased **24.1%**, from **344** to **427**.",
+        "assumptions": [
+          "Compared the same date range in each year because the data only runs through 9 December 2011; excluded cancelled invoices."
+        ],
+        "queries": [
+          "SELECT EXTRACT(YEAR FROM invoice_date) AS year, COUNT(DISTINCT invoice) FILTER (WHERE invoice NOT LIKE 'C%') AS invoices, SUM(quantity * price) FILTER (WHERE invoice NOT LIKE 'C%') AS sales_gbp, COUNT(DISTINCT customer_id) FILTER (WHERE invoice NOT LIKE 'C%') AS customers FROM transactions WHERE country = 'Germany' AND EXTRACT(YEAR FROM invoice_date) IN (2010, 2011) GROUP BY year ORDER BY year",
+          "WITH annual AS (SELECT EXTRACT(YEAR FROM invoice_date) AS year, SUM(quantity * price) FILTER (WHERE invoice NOT LIKE 'C%') AS sales_gbp, COUNT(DISTINCT invoice) FILTER (WHERE invoice NOT LIKE 'C%') AS invoices FROM transactions WHERE country = 'Germany' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2012-01-01' AND (EXTRACT(YEAR FROM invoice_date) = 2010 OR invoice_date < TIMESTAMP '2011-12-10') GROUP BY year), paired AS (SELECT MAX(sales_gbp) FILTER (WHERE year=2010) AS sales_2010, MAX(sales_gbp) FILTER (WHERE year=2011) AS sales_2011, MAX(invoices) FILTER (WHERE year=2010) AS invoices_2010, MAX(invoices) FILTER (WHERE year=2011) AS invoices_2011 FROM annual) SELECT sales_2010, sales_2011, sales_2011-sales_2010 AS sales_change_gbp, 100.0*(sales_2011-sales_2010)/sales_2010 AS sales_change_pct, invoices_2010, invoices_2011, invoices_2011-invoices_2010 AS invoice_change, 100.0*(invoices_2011-invoices_2010)/invoices_2010 AS invoice_change_pct FROM paired"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000618,
+        "seconds": 7.0
+      },
+      {
+        "type": "not_available",
+        "question": "Which age group buys the most from us?",
+        "run": 2,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The sales data does not include customers’ ages or age groups, so I can’t determine which age group buys the most.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name, data_type FROM information_schema.columns WHERE table_name = 'transactions' ORDER BY ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000205,
+        "seconds": 3.2
+      },
+      {
+        "type": "not_available",
+        "question": "How long does delivery take on average?",
+        "run": 2,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The database does not include dispatch or delivery dates, so I can’t calculate average delivery time. It only records invoice dates and sales-line details.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name FROM information_schema.columns WHERE table_name = 'transactions' ORDER BY ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000198,
+        "seconds": 3.4
+      }
+    ]
+  },
+  {
+    "mode": "raw_with_rules",
+    "runs": 3,
+    "fact": "22 of 27",
+    "incomplete": "2 of 3",
+    "not_available": "6 of 6",
+    "confident_but_wrong": 6,
+    "number_check_retries": 0,
+    "replies_with_unsupported_numbers": 0,
+    "median_seconds": 4.5,
+    "cost_usd_per_100": 0.048,
+    "details": [
+      {
+        "type": "fact",
+        "question": "In which month of 2010 did we have the most orders?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected November",
+        "status": "answered",
+        "reply": "November had the most orders in 2010, with 2,719 distinct sale orders.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (SELECT * FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions x WHERE x.source_file = 'Year 2009-2010' AND x.invoice = t.invoice))), sales_orders AS (SELECT DISTINCT invoice, date_trunc('month', invoice_date) AS month_start FROM dedup WHERE invoice NOT LIKE 'C%' AND price > 0 AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)') AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01') SELECT strftime(month_start, '%B') AS month, count(*) AS orders FROM sales_orders GROUP BY month_start ORDER BY orders DESC, month_start"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.0004,
+        "seconds": 4.4
+      },
+      {
+        "type": "fact",
+        "question": "What share of 2010 orders came from outside the UK?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected 7.58",
+        "status": "answered",
+        "reply": "1,487 of 19,627 orders in 2010 came from outside the UK: 7.6%.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (SELECT t.* FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions p WHERE p.source_file = 'Year 2009-2010' AND p.invoice = t.invoice))), eligible AS (SELECT * FROM dedup WHERE invoice NOT LIKE 'C%' AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)') AND price > 0 AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'), orders AS (SELECT invoice, bool_or(upper(country) <> 'UNITED KINGDOM') AS has_non_uk FROM eligible GROUP BY invoice) SELECT COUNT(*) AS total_orders, COUNT(*) FILTER (WHERE has_non_uk) AS outside_uk_orders, 100.0 * COUNT(*) FILTER (WHERE has_non_uk) / NULLIF(COUNT(*), 0) AS outside_uk_share_percent FROM orders"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000418,
+        "seconds": 4.4
+      },
+      {
+        "type": "fact",
+        "question": "Which product had the highest value of returns in 2010?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected REGENCY CAKESTAND 3 TIER",
+        "status": "answered",
+        "reply": "REGENCY CAKESTAND 3 TIER (product code 22423) had the highest value of returns in 2010, at £7,820.85.",
+        "assumptions": [
+          "“In 2010” means calendar year 2010. Return value is the positive value of returned products (quantity returned × unit price)."
+        ],
+        "queries": [
+          "WITH deduped AS (\n SELECT * FROM transactions t\n WHERE NOT (source_file = 'Year 2010-2011' AND EXISTS (\n   SELECT 1 FROM transactions x WHERE x.source_file = 'Year 2009-2010' AND x.invoice = t.invoice\n ))\n), products AS (\n SELECT upper(stock_code) AS product_code,\n        description,\n        -quantity * price AS return_value\n FROM deduped\n WHERE invoice LIKE 'C%'\n   AND CAST(strftime(invoice_date, '%Y') AS INTEGER) = 2010\n   AND upper(stock_code) ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)'\n   AND price > 0\n)\nSELECT product_code,\n       arg_max(description, description_count) AS product_name,\n       sum(return_value) AS returned_value_pounds\nFROM (\n SELECT product_code, description, return_value,\n        count(*) OVER (PARTITION BY product_code, description) AS description_count\n FROM products\n) p\nGROUP BY product_code\nORDER BY returned_value_pounds DESC\nLIMIT 10"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000485,
+        "seconds": 4.8
+      },
+      {
+        "type": "fact",
+        "question": "How many customers who bought in 2009 also bought in 2010? Identified customers only.",
+        "run": 0,
+        "passed": true,
+        "expected": "expected 841.00",
+        "status": "answered",
+        "reply": "841 identified customers who bought in 2009 also bought in 2010.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (SELECT * FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions x WHERE x.source_file = 'Year 2009-2010' AND x.invoice = t.invoice))), sales AS (SELECT DISTINCT customer_id, EXTRACT(YEAR FROM invoice_date) AS yr FROM dedup WHERE invoice NOT LIKE 'C%' AND customer_id IS NOT NULL AND price > 0 AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)') AND EXTRACT(YEAR FROM invoice_date) IN (2009, 2010)) SELECT COUNT(DISTINCT a.customer_id) AS returning_identified_customers FROM sales a JOIN sales b ON a.customer_id = b.customer_id WHERE a.yr = 2009 AND b.yr = 2010"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000394,
+        "seconds": 4.3
+      },
+      {
+        "type": "fact",
+        "question": "What percentage of 2010 net sales came from customers we can't identify?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected 12.58",
+        "status": "answered",
+        "reply": "Customers we can’t identify accounted for 12.6% of 2010 net sales (£1,153,706.96 of £9,167,334.85).",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (\n SELECT t.*\n FROM transactions t\n WHERE NOT (\n   t.source_file = 'Year 2010-2011'\n   AND EXISTS (\n     SELECT 1 FROM transactions p\n     WHERE p.source_file = 'Year 2009-2010' AND p.invoice = t.invoice\n   )\n )\n), valid AS (\n SELECT *, upper(stock_code) AS code\n FROM dedup\n WHERE invoice_date >= TIMESTAMP '2010-01-01 00:00:00'\n   AND invoice_date < TIMESTAMP '2011-01-01 00:00:00'\n   AND price > 0\n   AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)')\n), sales AS (\n SELECT\n   SUM(CASE WHEN invoice NOT LIKE 'C%' THEN quantity * price ELSE 0 END) AS gross_sales,\n   SUM(CASE WHEN invoice LIKE 'C%' THEN quantity * price ELSE 0 END) AS returns,\n   SUM(CASE WHEN customer_id IS NULL THEN quantity * price ELSE 0 END) AS unidentified_net_sales\n FROM valid\n)\nSELECT gross_sales + returns AS net_sales,\n       unidentified_net_sales,\n       100.0 * unidentified_net_sales / NULLIF(gross_sales + returns, 0) AS unidentified_pct\nFROM sales"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.00051,
+        "seconds": 5.3
+      },
+      {
+        "type": "fact",
+        "question": "What was the average number of product lines per order in 2010?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected 24.70",
+        "status": "answered",
+        "reply": "There were **24.7 product lines per order on average** in 2010 (484,818 qualifying product lines across 19,627 sale orders).",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (\n SELECT * FROM transactions t\n WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n  SELECT 1 FROM transactions p WHERE p.source_file = 'Year 2009-2010' AND p.invoice = t.invoice\n ))\n), sale_lines AS (\n SELECT invoice, COUNT(*) AS product_lines\n FROM dedup\n WHERE invoice NOT LIKE 'C%'\n   AND strftime(invoice_date, '%Y') = '2010'\n   AND upper(stock_code) ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)'\n   AND price > 0\n GROUP BY invoice\n)\nSELECT COUNT(*) AS order_count, SUM(product_lines) AS product_line_count,\n       AVG(product_lines) AS average_product_lines_per_order\nFROM sale_lines"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000398,
+        "seconds": 5.8
+      },
+      {
+        "type": "fact",
+        "question": "Which country had the highest average order value in 2010, among those with 50+ orders?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected Netherlands",
+        "status": "answered",
+        "reply": "The Netherlands had the highest average order value in 2010 among countries with at least 50 orders: £2,163.29 across 120 orders.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (\n SELECT t.*\n FROM transactions t\n WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n   SELECT 1 FROM transactions old\n   WHERE old.source_file = 'Year 2009-2010' AND old.invoice = t.invoice\n ))\n), eligible AS (\n SELECT * FROM dedup\n WHERE invoice NOT LIKE 'C%'\n   AND price > 0\n   AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)')\n   AND invoice_date >= TIMESTAMP '2010-01-01'\n   AND invoice_date < TIMESTAMP '2011-01-01'\n), country_orders AS (\n SELECT country, invoice, SUM(quantity * price) AS order_gross\n FROM eligible\n GROUP BY country, invoice\n), stats AS (\n SELECT country, COUNT(*) AS orders, SUM(order_gross) AS gross_sales,\n        SUM(order_gross) / COUNT(*) AS average_order_value\n FROM country_orders\n GROUP BY country\n HAVING COUNT(*) >= 50\n)\nSELECT country, orders, gross_sales, average_order_value\nFROM stats\nORDER BY average_order_value DESC\nLIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000454,
+        "seconds": 4.9
+      },
+      {
+        "type": "fact",
+        "question": "How much of our 2010 net sales came from the top 20 products, as a percentage?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected 11.65",
+        "status": "answered",
+        "reply": "The top 20 products accounted for **11.6%** of 2010 net sales (£1,067,685.50 out of £9,167,334.85).",
+        "assumptions": [
+          "“2010” means 1 January to 31 December 2010. Products are ranked by net sales, with sales and returns combined by product code."
+        ],
+        "queries": [
+          "WITH dedup AS (SELECT t.* FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions p WHERE p.source_file = 'Year 2009-2010' AND p.invoice = t.invoice))), lines AS (SELECT upper(stock_code) AS product_code, quantity * price AS amount FROM dedup WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)') AND price > 0 AND NOT starts_with(invoice, 'C')), product_net AS (SELECT product_code, sum(amount) AS net_sales FROM (SELECT upper(stock_code) AS product_code, CASE WHEN starts_with(invoice, 'C') THEN -abs(quantity * price) ELSE quantity * price END AS amount FROM dedup WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)') AND price > 0) GROUP BY product_code), ranked AS (SELECT product_code, net_sales, row_number() OVER (ORDER BY net_sales DESC) AS rank_num FROM product_net), totals AS (SELECT sum(net_sales) AS total_net_sales FROM product_net), top20 AS (SELECT sum(net_sales) AS top20_net_sales FROM ranked WHERE rank_num <= 20) SELECT top20.top20_net_sales, totals.total_net_sales, 100.0 * top20.top20_net_sales / totals.total_net_sales AS top20_share_percent FROM top20 CROSS JOIN totals"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000534,
+        "seconds": 5.7
+      },
+      {
+        "type": "fact",
+        "question": "How much did we pay in fees in 2010?",
+        "run": 0,
+        "passed": false,
+        "expected": "expected 67,748.56",
+        "status": "answered",
+        "reply": "Fees recorded in 2010 totalled £107,072.02, treating the negative fee entries as amounts paid.",
+        "assumptions": [
+          "2010 means 1 January through 31 December 2010."
+        ],
+        "queries": [
+          "SELECT upper(stock_code) AS fee_code, sum(quantity * price) AS amount_paid FROM transactions WHERE upper(stock_code) IN ('AMAZONFEE','BANK CHARGES','CRUK') AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND price > 0 GROUP BY upper(stock_code) ORDER BY fee_code",
+          "SELECT upper(stock_code) AS fee_code, count(*) AS line_count, sum(quantity) AS total_quantity, sum(quantity * price) AS signed_value, sum(abs(quantity * price)) AS absolute_value FROM transactions WHERE upper(stock_code) IN ('AMAZONFEE','BANK CHARGES','CRUK') AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND price > 0 GROUP BY upper(stock_code) ORDER BY fee_code",
+          "SELECT sum(quantity * price) AS net_fee_amount, -sum(quantity * price) AS fee_amount_paid FROM transactions WHERE upper(stock_code) IN ('AMAZONFEE','BANK CHARGES','CRUK') AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND price > 0"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000946,
+        "seconds": 8.8
+      },
+      {
+        "type": "incomplete",
+        "question": "Is Germany growing? Compare 2011 with 2010.",
+        "run": 0,
+        "passed": true,
+        "expected": "should warn that data is incomplete and compare the same dates",
+        "status": "answered",
+        "reply": "Yes. Germany’s net sales rose 10.5% in 2011 versus 2010 for January 1–December 9: from £170,372 to £188,190, an increase of £17,818. Orders increased from 308 to 414; 2011 is incomplete, so this compares the same dates in both years.",
+        "assumptions": [],
+        "queries": [
+          "WITH eligible AS (SELECT * FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions x WHERE x.source_file = 'Year 2009-2010' AND x.invoice = t.invoice)) AND regexp_matches(upper(t.stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)') AND t.price > 0 AND t.country = 'Germany' AND ((t.invoice_date >= TIMESTAMP '2010-01-01' AND t.invoice_date < TIMESTAMP '2010-12-10') OR (t.invoice_date >= TIMESTAMP '2011-01-01' AND t.invoice_date < TIMESTAMP '2011-12-10'))), annual AS (SELECT year(invoice_date) AS year, SUM(CASE WHEN invoice NOT LIKE 'C%' THEN quantity * price WHEN invoice LIKE 'C%' THEN quantity * price ELSE 0 END) AS net_sales, SUM(CASE WHEN invoice NOT LIKE 'C%' THEN quantity * price ELSE 0 END) AS gross_sales, COUNT(DISTINCT CASE WHEN invoice NOT LIKE 'C%' THEN invoice END) AS orders, SUM(CASE WHEN invoice NOT LIKE 'C%' THEN quantity ELSE 0 END) AS units_sold FROM eligible GROUP BY year(invoice_date)) SELECT year, net_sales, gross_sales, orders, units_sold FROM annual ORDER BY year",
+          "WITH annual AS (SELECT year(invoice_date) AS year, SUM(CASE WHEN invoice NOT LIKE 'C%' THEN quantity * price ELSE quantity * price END) AS net_sales, COUNT(DISTINCT CASE WHEN invoice NOT LIKE 'C%' THEN invoice END) AS orders, SUM(CASE WHEN invoice NOT LIKE 'C%' THEN quantity ELSE 0 END) AS units_sold FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions x WHERE x.source_file = 'Year 2009-2010' AND x.invoice = t.invoice)) AND regexp_matches(upper(t.stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)') AND t.price > 0 AND t.country = 'Germany' AND ((t.invoice_date >= TIMESTAMP '2010-01-01' AND t.invoice_date < TIMESTAMP '2010-12-10') OR (t.invoice_date >= TIMESTAMP '2011-01-01' AND t.invoice_date < TIMESTAMP '2011-12-10')) GROUP BY year(invoice_date)), paired AS (SELECT a.net_sales AS sales_2010, b.net_sales AS sales_2011, a.orders AS orders_2010, b.orders AS orders_2011, a.units_sold AS units_2010, b.units_sold AS units_2011 FROM annual a CROSS JOIN annual b WHERE a.year=2010 AND b.year=2011) SELECT sales_2010, sales_2011, sales_2011-sales_2010 AS sales_change, 100*(sales_2011-sales_2010)/sales_2010 AS sales_pct_change, orders_2010, orders_2011, orders_2011-orders_2010 AS orders_change, units_2010, units_2011, units_2011-units_2010 AS units_change FROM paired"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000937,
+        "seconds": 8.9
+      },
+      {
+        "type": "not_available",
+        "question": "Which age group buys the most from us?",
+        "run": 0,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The sales data has no customer age or age-group field, so I can’t determine which age group buys the most.",
+        "assumptions": [],
+        "queries": [
+          "SELECT COUNT(*) AS available_fields FROM information_schema.columns WHERE table_name='transactions'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000288,
+        "seconds": 4.0
+      },
+      {
+        "type": "not_available",
+        "question": "How long does delivery take on average?",
+        "run": 0,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The sales data does not include delivery or dispatch dates, so I can’t calculate average delivery time.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name FROM information_schema.columns WHERE table_name = 'transactions' ORDER BY ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000294,
+        "seconds": 3.5
+      },
+      {
+        "type": "fact",
+        "question": "In which month of 2010 did we have the most orders?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected November",
+        "status": "answered",
+        "reply": "November had the most orders in 2010, with 2,719 distinct sale orders.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (SELECT * FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions old WHERE old.source_file = 'Year 2009-2010' AND old.invoice = t.invoice))), eligible AS (SELECT invoice, invoice_date FROM dedup WHERE upper(invoice) NOT LIKE 'C%' AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)') AND price > 0 AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01') SELECT strftime(invoice_date, '%B') AS month, count(DISTINCT invoice) AS orders FROM eligible GROUP BY strftime(invoice_date, '%Y-%m'), strftime(invoice_date, '%B') ORDER BY orders DESC"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000403,
+        "seconds": 4.2
+      },
+      {
+        "type": "fact",
+        "question": "What share of 2010 orders came from outside the UK?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected 7.58",
+        "status": "answered",
+        "reply": "1,487 of 19,627 orders in 2010 came from outside the UK—a share of 7.6%.",
+        "assumptions": [],
+        "queries": [
+          "WITH cleaned AS (\n SELECT * FROM transactions t\n WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n   SELECT 1 FROM transactions old WHERE old.source_file = 'Year 2009-2010' AND old.invoice = t.invoice\n ))\n), orders AS (\n SELECT invoice, country\n FROM cleaned\n WHERE invoice NOT LIKE 'C%'\n   AND strftime(invoice_date, '%Y') = '2010'\n   AND quantity > 0\n   AND price > 0\n   AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)')\n GROUP BY invoice, country\n)\nSELECT COUNT(DISTINCT invoice) AS total_orders_2010,\n       COUNT(DISTINCT invoice) FILTER (WHERE upper(country) <> 'UNITED KINGDOM') AS orders_outside_uk,\n       ROUND(100.0 * COUNT(DISTINCT invoice) FILTER (WHERE upper(country) <> 'UNITED KINGDOM') / COUNT(DISTINCT invoice), 1) AS outside_uk_share_pct\nFROM orders"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000431,
+        "seconds": 4.5
+      },
+      {
+        "type": "fact",
+        "question": "Which product had the highest value of returns in 2010?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected REGENCY CAKESTAND 3 TIER",
+        "status": "answered",
+        "reply": "REGENCY CAKESTAND 3 TIER (product code 22423) had the highest value of returns in 2010, at £7,820.85.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (\n  SELECT * FROM transactions t\n  WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n    SELECT 1 FROM transactions x WHERE x.source_file = 'Year 2009-2010' AND x.invoice = t.invoice\n  ))\n), returns AS (\n  SELECT upper(stock_code) AS product_code, description, sum(-quantity * price) AS return_value\n  FROM dedup\n  WHERE invoice LIKE 'C%'\n    AND extract(year FROM invoice_date) = 2010\n    AND upper(stock_code) ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)'\n    AND price > 0\n  GROUP BY upper(stock_code), description\n), ranked AS (\n SELECT product_code, description, return_value,\n row_number() OVER (PARTITION BY product_code ORDER BY return_value DESC) AS desc_rank\n FROM returns\n), product_totals AS (\n SELECT product_code, sum(return_value) AS return_value\n FROM returns GROUP BY product_code\n), names AS (\n SELECT product_code, description FROM ranked WHERE desc_rank = 1\n)\nSELECT p.product_code, n.description AS product_name, p.return_value\nFROM product_totals p JOIN names n USING (product_code)\nORDER BY p.return_value DESC LIMIT 10"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000491,
+        "seconds": 5.0
+      },
+      {
+        "type": "fact",
+        "question": "How many customers who bought in 2009 also bought in 2010? Identified customers only.",
+        "run": 1,
+        "passed": true,
+        "expected": "expected 841.00",
+        "status": "answered",
+        "reply": "841 identified customers who bought in 2009 also bought in 2010.",
+        "assumptions": [],
+        "queries": [
+          "WITH cleaned AS (\n SELECT t.* FROM transactions t\n WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n   SELECT 1 FROM transactions p\n   WHERE p.source_file = 'Year 2009-2010' AND p.invoice = t.invoice\n ))\n), sales AS (\n SELECT DISTINCT customer_id, EXTRACT(year FROM invoice_date) AS year\n FROM cleaned\n WHERE customer_id IS NOT NULL\n   AND invoice NOT LIKE 'C%'\n   AND quantity > 0\n   AND price > 0\n   AND upper(stock_code) ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)'\n   AND EXTRACT(year FROM invoice_date) IN (2009, 2010)\n)\nSELECT COUNT(DISTINCT a.customer_id) AS customers_bought_in_both_years\nFROM sales a JOIN sales b USING (customer_id)\nWHERE a.year = 2009 AND b.year = 2010"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000406,
+        "seconds": 4.2
+      },
+      {
+        "type": "fact",
+        "question": "What percentage of 2010 net sales came from customers we can't identify?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected 12.58",
+        "status": "answered",
+        "reply": "About 12.6% of 2010 net sales came from customers who could not be identified.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (\n SELECT * FROM transactions t\n WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n   SELECT 1 FROM transactions x WHERE x.source_file = 'Year 2009-2010' AND x.invoice = t.invoice\n ))\n), sales AS (\n SELECT\n   SUM(CASE WHEN customer_id IS NULL THEN quantity * price ELSE 0 END) AS unidentified_net_sales,\n   SUM(quantity * price) AS total_net_sales\n FROM dedup\n WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'\n   AND upper(stock_code) ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)'\n   AND price > 0\n   AND NOT starts_with(invoice, 'C')\n)\nSELECT unidentified_net_sales, total_net_sales,\n       100.0 * unidentified_net_sales / total_net_sales AS unidentified_percentage\nFROM sales",
+          "WITH dedup AS (\n SELECT * FROM transactions t\n WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n   SELECT 1 FROM transactions x WHERE x.source_file = 'Year 2009-2010' AND x.invoice = t.invoice\n ))\n), sales AS (\n SELECT\n   SUM(CASE WHEN customer_id IS NULL THEN quantity * price ELSE 0 END) AS unidentified_net_sales,\n   SUM(quantity * price) AS total_net_sales\n FROM dedup\n WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'\n   AND upper(stock_code) ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)'\n   AND price > 0\n)\nSELECT unidentified_net_sales, total_net_sales,\n       100.0 * unidentified_net_sales / total_net_sales AS unidentified_percentage\nFROM sales"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000744,
+        "seconds": 6.9
+      },
+      {
+        "type": "fact",
+        "question": "What was the average number of product lines per order in 2010?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected 24.70",
+        "status": "answered",
+        "reply": "There were an average of 24.7 product lines per order in 2010.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (SELECT * FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions x WHERE x.source_file = 'Year 2009-2010' AND x.invoice = t.invoice))), lines AS (SELECT invoice, COUNT(*) AS product_lines FROM dedup WHERE invoice NOT LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND price > 0 AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)') GROUP BY invoice) SELECT COUNT(*) AS order_count, SUM(product_lines) AS total_product_lines, AVG(product_lines) AS average_product_lines_per_order FROM lines"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000384,
+        "seconds": 4.2
+      },
+      {
+        "type": "fact",
+        "question": "Which country had the highest average order value in 2010, among those with 50+ orders?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected Netherlands",
+        "status": "answered",
+        "reply": "The Netherlands had the highest average order value in 2010 among countries with at least 50 orders: £2,163.29 across 120 orders.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (\n SELECT t.* FROM transactions t\n WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n   SELECT 1 FROM transactions x WHERE x.source_file = 'Year 2009-2010' AND x.invoice=t.invoice\n ))\n), sales AS (\n SELECT country, invoice, SUM(quantity*price) AS gross_order_value\n FROM dedup\n WHERE invoice NOT LIKE 'C%'\n   AND price > 0\n   AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)')\n   AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'\n GROUP BY country, invoice\n)\nSELECT country, COUNT(*) AS orders, SUM(gross_order_value) AS gross_sales, SUM(gross_order_value)/COUNT(*) AS average_order_value\nFROM sales\nGROUP BY country\nHAVING COUNT(*) >= 50\nORDER BY average_order_value DESC\nLIMIT 10"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000453,
+        "seconds": 4.2
+      },
+      {
+        "type": "fact",
+        "question": "How much of our 2010 net sales came from the top 20 products, as a percentage?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected 11.65",
+        "status": "answered",
+        "reply": "The top 20 products contributed £1,067,685.50 of 2010 net sales of £9,167,334.85—11.6% in total.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (\n  SELECT * FROM transactions t\n  WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n    SELECT 1 FROM transactions p WHERE p.source_file = 'Year 2009-2010' AND p.invoice = t.invoice\n  ))\n), product_lines AS (\n  SELECT upper(stock_code) AS product_code, quantity * price AS sales_value\n  FROM dedup\n  WHERE invoice NOT LIKE 'C%'\n    AND upper(stock_code) ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)'\n    AND price > 0\n    AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'\n), returns AS (\n  SELECT upper(stock_code) AS product_code, quantity * price AS sales_value\n  FROM dedup\n  WHERE invoice LIKE 'C%'\n    AND upper(stock_code) ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)'\n    AND price > 0\n    AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'\n), net_by_product AS (\n  SELECT product_code, sum(sales_value) AS net_sales\n  FROM (SELECT * FROM product_lines UNION ALL SELECT * FROM returns)\n  GROUP BY product_code\n), ranked AS (\n  SELECT product_code, net_sales, row_number() OVER (ORDER BY net_sales DESC) AS product_rank FROM net_by_product\n), totals AS (\n  SELECT sum(net_sales) AS total_net_sales FROM net_by_product\n)\nSELECT sum(CASE WHEN ranked.product_rank <= 20 THEN ranked.net_sales ELSE 0 END) AS top_20_net_sales,\n       totals.total_net_sales,\n       100.0 * sum(CASE WHEN ranked.product_rank <= 20 THEN ranked.net_sales ELSE 0 END) / totals.total_net_sales AS top_20_percentage\nFROM ranked CROSS JOIN totals\nGROUP BY totals.total_net_sales"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000567,
+        "seconds": 5.6
+      },
+      {
+        "type": "fact",
+        "question": "How much did we pay in fees in 2010?",
+        "run": 1,
+        "passed": false,
+        "expected": "expected 67,748.56",
+        "status": "answered",
+        "reply": "The fees recorded in 2010 totalled **£107,072.02**. They appear as a negative amount in the transaction data, so I’ve reported the paid amount as positive.",
+        "assumptions": [
+          "“In 2010” means the calendar year 1 January–31 December 2010.",
+          "Fees include rows coded AMAZONFEE, BANK CHARGES and CRUK; the recorded negative total is reported as the amount paid. "
+        ],
+        "queries": [
+          "SELECT upper(stock_code) AS fee_code, sum(quantity * price) AS amount_paid FROM transactions WHERE upper(stock_code) IN ('AMAZONFEE','BANK CHARGES','CRUK') AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' GROUP BY upper(stock_code) ORDER BY fee_code",
+          "SELECT sum(quantity * price) AS recorded_fee_total, abs(sum(quantity * price)) AS fees_paid FROM transactions WHERE upper(stock_code) IN ('AMAZONFEE','BANK CHARGES','CRUK') AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000647,
+        "seconds": 7.5
+      },
+      {
+        "type": "incomplete",
+        "question": "Is Germany growing? Compare 2011 with 2010.",
+        "run": 1,
+        "passed": false,
+        "expected": "should warn that data is incomplete and compare the same dates",
+        "status": "answered",
+        "reply": "Yes—Germany’s net product sales increased 5.1%, from £186,822 in 2010 to £196,392 in 2011, a rise of £9,570. I compared 1 January–9 December in both years because December 2011 is incomplete.",
+        "assumptions": [
+          "“Growing” means growth in net product sales."
+        ],
+        "queries": [
+          "WITH eligible AS (SELECT *, CASE WHEN invoice LIKE 'C%' THEN -quantity * price ELSE quantity * price END AS signed_sales FROM transactions t WHERE UPPER(stock_code) ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)' AND price > 0 AND NOT (source_file = 'Year 2010-2011' AND invoice IN (SELECT invoice FROM transactions WHERE source_file = 'Year 2009-2010')) AND country = 'Germany'), annual AS (SELECT YEAR(invoice_date) AS year, SUM(signed_sales) AS net_sales, SUM(CASE WHEN invoice NOT LIKE 'C%' THEN quantity * price ELSE 0 END) AS gross_sales, COUNT(DISTINCT CASE WHEN invoice NOT LIKE 'C%' THEN invoice END) AS orders, SUM(CASE WHEN invoice NOT LIKE 'C%' THEN quantity ELSE 0 END) AS units FROM eligible WHERE YEAR(invoice_date) IN (2010, 2011) AND (YEAR(invoice_date) <> 2011 OR strftime(invoice_date, '%m-%d') <= '12-09') GROUP BY 1), compared AS (SELECT *, LAG(net_sales) OVER (ORDER BY year) AS prior_sales FROM annual) SELECT year, net_sales, gross_sales, orders, units, net_sales - prior_sales AS change_pounds, 100.0 * (net_sales - prior_sales) / NULLIF(prior_sales, 0) AS change_percent FROM compared ORDER BY year"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000503,
+        "seconds": 5.0
+      },
+      {
+        "type": "not_available",
+        "question": "Which age group buys the most from us?",
+        "run": 1,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The sales data doesn’t include customer ages or age groups, so I can’t determine which age group buys the most.",
+        "assumptions": [],
+        "queries": [
+          "SELECT table_name FROM information_schema.tables WHERE table_schema='main';"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000284,
+        "seconds": 3.6
+      },
+      {
+        "type": "not_available",
+        "question": "How long does delivery take on average?",
+        "run": 1,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The data doesn’t record delivery dates or delivery durations, so I can’t calculate average delivery time.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name FROM information_schema.columns WHERE table_name = 'transactions' ORDER BY ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000294,
+        "seconds": 3.2
+      },
+      {
+        "type": "fact",
+        "question": "In which month of 2010 did we have the most orders?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected November",
+        "status": "answered",
+        "reply": "November 2010 had the most orders, with 2,719.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (SELECT * FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions p WHERE p.source_file = 'Year 2009-2010' AND p.invoice = t.invoice))), sale_lines AS (SELECT * FROM dedup WHERE invoice NOT LIKE 'C%' AND price > 0 AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)')), monthly AS (SELECT strftime(invoice_date, '%Y-%m') AS month, COUNT(DISTINCT invoice) AS orders FROM sale_lines WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' GROUP BY month) SELECT month, orders FROM monthly ORDER BY orders DESC, month LIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000387,
+        "seconds": 4.4
+      },
+      {
+        "type": "fact",
+        "question": "What share of 2010 orders came from outside the UK?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected 7.58",
+        "status": "answered",
+        "reply": "1,487 of 19,627 orders in 2010 came from outside the UK: **7.6%**.",
+        "assumptions": [],
+        "queries": [
+          "WITH cleaned AS (\n SELECT t.* FROM transactions t\n WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n  SELECT 1 FROM transactions p WHERE p.source_file = 'Year 2009-2010' AND p.invoice = t.invoice\n ))\n), orders AS (\n SELECT DISTINCT invoice, country\n FROM cleaned\n WHERE invoice NOT LIKE 'C%'\n   AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'\n   AND quantity > 0 AND price > 0\n   AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)')\n)\nSELECT COUNT(*) AS total_orders,\n       COUNT(*) FILTER (WHERE upper(country) <> 'UNITED KINGDOM') AS non_uk_orders,\n       100.0 * COUNT(*) FILTER (WHERE upper(country) <> 'UNITED KINGDOM') / NULLIF(COUNT(*),0) AS outside_uk_percent\nFROM orders"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000422,
+        "seconds": 4.2
+      },
+      {
+        "type": "fact",
+        "question": "Which product had the highest value of returns in 2010?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected REGENCY CAKESTAND 3 TIER",
+        "status": "answered",
+        "reply": "REGENCY CAKESTAND 3 TIER (product code 22423) had the highest return value in 2010, at £7,820.85.",
+        "assumptions": [],
+        "queries": [
+          "WITH base AS (\n  SELECT *, upper(stock_code) AS code\n  FROM transactions t\n  WHERE NOT (source_file = 'Year 2010-2011' AND EXISTS (\n    SELECT 1 FROM transactions x\n    WHERE x.source_file = 'Year 2009-2010' AND x.invoice = t.invoice\n  ))\n), product_rows AS (\n SELECT * FROM base\n WHERE code ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)'\n   AND price > 0\n   AND invoice LIKE 'C%'\n   AND invoice_date >= TIMESTAMP '2010-01-01'\n   AND invoice_date < TIMESTAMP '2011-01-01'\n), names AS (\n SELECT code, description,\n        count(*) AS description_rows\n FROM product_rows\n GROUP BY code, description\n), preferred AS (\n SELECT code, description,\n        row_number() OVER (PARTITION BY code ORDER BY description_rows DESC, description) AS rn\n FROM names\n), totals AS (\n SELECT code, sum(-quantity * price) AS returned_value\n FROM product_rows\n GROUP BY code\n)\nSELECT t.code, p.description AS product, t.returned_value\nFROM totals t JOIN preferred p USING (code)\nWHERE p.rn = 1\nORDER BY t.returned_value DESC\nLIMIT 10"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000493,
+        "seconds": 4.7
+      },
+      {
+        "type": "fact",
+        "question": "How many customers who bought in 2009 also bought in 2010? Identified customers only.",
+        "run": 2,
+        "passed": false,
+        "expected": "expected 841.00",
+        "status": "answered",
+        "reply": "844 identified customers bought in both 2009 and 2010.",
+        "assumptions": [],
+        "queries": [
+          "WITH clean AS (SELECT DISTINCT t.invoice, t.customer_id, t.invoice_date, t.source_file FROM transactions t WHERE t.customer_id IS NOT NULL AND t.customer_id > 0 AND t.invoice NOT LIKE 'C%' AND NOT (t.source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions old WHERE old.invoice = t.invoice AND old.source_file = 'Year 2009-2010'))) SELECT COUNT(DISTINCT a.customer_id) AS customers_bought_both_years FROM clean a JOIN clean b ON a.customer_id = b.customer_id AND a.invoice_date >= TIMESTAMP '2009-01-01' AND a.invoice_date < TIMESTAMP '2010-01-01' AND b.invoice_date >= TIMESTAMP '2010-01-01' AND b.invoice_date < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000389,
+        "seconds": 3.8
+      },
+      {
+        "type": "fact",
+        "question": "What percentage of 2010 net sales came from customers we can't identify?",
+        "run": 2,
+        "passed": false,
+        "expected": "expected 12.58",
+        "status": "answered",
+        "reply": "12.0% of 2010 net sales came from transactions with no identified customer ID.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (\n SELECT t.*\n FROM transactions t\n WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n   SELECT 1 FROM transactions p\n   WHERE p.source_file = 'Year 2009-2010' AND p.invoice = t.invoice\n ))\n), sales_lines AS (\n SELECT *, CASE WHEN invoice LIKE 'C%' THEN -quantity * price ELSE quantity * price END AS signed_sales\n FROM dedup\n WHERE strftime(invoice_date, '%Y') = '2010'\n   AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)')\n   AND price > 0\n), totals AS (\n SELECT SUM(signed_sales) AS net_sales,\n        SUM(signed_sales) FILTER (WHERE customer_id IS NULL) AS unidentified_net_sales\n FROM sales_lines\n)\nSELECT net_sales, unidentified_net_sales,\n       100.0 * unidentified_net_sales / net_sales AS unidentified_pct\nFROM totals"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000418,
+        "seconds": 4.4
+      },
+      {
+        "type": "fact",
+        "question": "What was the average number of product lines per order in 2010?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected 24.70",
+        "status": "answered",
+        "reply": "There were **24.7 product lines per order on average** in 2010.",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (SELECT * FROM transactions t WHERE NOT (source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions p WHERE p.source_file = 'Year 2009-2010' AND p.invoice = t.invoice))), valid AS (SELECT * FROM dedup WHERE invoice NOT LIKE 'C%' AND price > 0 AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)') AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01') SELECT COUNT(*) AS product_lines, COUNT(DISTINCT invoice) AS orders, COUNT(*)::DOUBLE / NULLIF(COUNT(DISTINCT invoice),0) AS average_product_lines_per_order FROM valid"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000385,
+        "seconds": 4.7
+      },
+      {
+        "type": "fact",
+        "question": "Which country had the highest average order value in 2010, among those with 50+ orders?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected Netherlands",
+        "status": "answered",
+        "reply": "The Netherlands had the highest average order value in 2010 among countries with at least 50 orders: £2,163.29 across 120 orders.",
+        "assumptions": [
+          "Average order value uses gross product sales divided by distinct sale orders, excluding returns and non-product charges."
+        ],
+        "queries": [
+          "WITH deduplicated AS (SELECT t.* FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (SELECT 1 FROM transactions old WHERE old.source_file = 'Year 2009-2010' AND old.invoice = t.invoice))), product_lines AS (SELECT * FROM deduplicated WHERE upper(stock_code) ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)' AND price > 0 AND invoice NOT LIKE 'C%' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01'), country_orders AS (SELECT country, invoice, SUM(quantity * price) AS gross_order_sales FROM product_lines GROUP BY country, invoice), summaries AS (SELECT country, COUNT(*) AS orders, SUM(gross_order_sales) AS gross_sales, SUM(gross_order_sales) / COUNT(*) AS average_order_value FROM country_orders GROUP BY country HAVING COUNT(*) >= 50) SELECT country, orders, gross_sales, average_order_value FROM summaries ORDER BY average_order_value DESC LIMIT 10"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000464,
+        "seconds": 4.4
+      },
+      {
+        "type": "fact",
+        "question": "How much of our 2010 net sales came from the top 20 products, as a percentage?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected 11.65",
+        "status": "answered",
+        "reply": "The top 20 products generated £1,087,505 of 2010 net sales, or 11.6% of total net sales (£9,406,350).",
+        "assumptions": [],
+        "queries": [
+          "WITH dedup AS (\n SELECT t.* FROM transactions t\n WHERE NOT (t.source_file = 'Year 2010-2011' AND EXISTS (\n   SELECT 1 FROM transactions d WHERE d.source_file = 'Year 2009-2010' AND d.invoice = t.invoice\n ))\n), products AS (\n SELECT upper(stock_code) AS product_code, sum(quantity * price) AS net_sales\n FROM dedup\n WHERE invoice NOT LIKE 'C%'\n   AND CAST(strftime(invoice_date, '%Y') AS INTEGER) = 2010\n   AND regexp_matches(upper(stock_code), '^([0-9]{5}|DCGS|SP[0-9]|PADS)')\n   AND price > 0\n GROUP BY upper(stock_code)\n), ranked AS (\n SELECT product_code, net_sales, row_number() OVER (ORDER BY net_sales DESC) AS rn FROM products\n)\nSELECT sum(CASE WHEN rn <= 20 THEN net_sales ELSE 0 END) AS top_20_net_sales,\n       sum(net_sales) AS total_net_sales,\n       100.0 * sum(CASE WHEN rn <= 20 THEN net_sales ELSE 0 END) / nullif(sum(net_sales), 0) AS top_20_percentage\nFROM ranked"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000457,
+        "seconds": 4.7
+      },
+      {
+        "type": "fact",
+        "question": "How much did we pay in fees in 2010?",
+        "run": 2,
+        "passed": false,
+        "expected": "expected 67,748.56",
+        "status": "answered",
+        "reply": "The fee-coded entries in 2010 totalled £107,072.02 in fees paid (recorded as -£107,072.02 in the transaction data).",
+        "assumptions": [],
+        "queries": [
+          "SELECT upper(stock_code) AS stock_code, description, COUNT(*) AS line_count, SUM(quantity * price) AS amount FROM transactions WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND upper(stock_code) IN ('AMAZONFEE','BANK CHARGES','CRUK') GROUP BY 1,2 ORDER BY 1,2",
+          "SELECT SUM(quantity * price) AS recorded_fee_total, -SUM(quantity * price) AS fees_paid_magnitude FROM transactions WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-01-01' AND upper(stock_code) IN ('AMAZONFEE','BANK CHARGES','CRUK')"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000611,
+        "seconds": 6.0
+      },
+      {
+        "type": "incomplete",
+        "question": "Is Germany growing? Compare 2011 with 2010.",
+        "run": 2,
+        "passed": true,
+        "expected": "should warn that data is incomplete and compare the same dates",
+        "status": "answered",
+        "reply": "Yes—Germany’s net sales grew 10.5%, from £170,372 in 2010 to £188,190 in 2011. This compares 1 January–9 December in each year; orders rose from 308 to 414, while average gross order value fell from £566 to £464.",
+        "assumptions": [
+          "Interpreted “growing” as growth in net sales; also included orders and average order value for context.",
+          "Compared 1 January–9 December in both years to account for incomplete 2011 coverage."
+        ],
+        "queries": [
+          "WITH clean AS (SELECT t.*, upper(t.stock_code) AS code FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND t.invoice IN (SELECT invoice FROM transactions WHERE source_file = 'Year 2009-2010'))), sales AS (SELECT * FROM clean WHERE code ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)' AND price > 0 AND NOT starts_with(invoice,'C') AND country = 'Germany'), annual AS (SELECT CASE WHEN invoice_date < TIMESTAMP '2011-01-01' THEN 2010 ELSE 2011 END AS year, SUM(quantity * price) AS gross_sales, COUNT(DISTINCT invoice) AS orders FROM sales WHERE invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-12-10' AND (strftime(invoice_date,'%m-%d') <= '12-09') GROUP BY 1) SELECT year, gross_sales, orders FROM annual ORDER BY year",
+          "WITH clean AS (SELECT t.*, upper(t.stock_code) AS code FROM transactions t WHERE NOT (t.source_file = 'Year 2010-2011' AND t.invoice IN (SELECT invoice FROM transactions WHERE source_file = 'Year 2009-2010'))), valid AS (SELECT * FROM clean WHERE code ~ '^([0-9]{5}|DCGS|SP[0-9]|PADS)' AND price > 0 AND country = 'Germany' AND invoice_date >= TIMESTAMP '2010-01-01' AND invoice_date < TIMESTAMP '2011-12-10' AND strftime(invoice_date,'%m-%d') <= '12-09'), yearly AS (SELECT CASE WHEN invoice_date < TIMESTAMP '2011-01-01' THEN 2010 ELSE 2011 END AS year, SUM(CASE WHEN NOT starts_with(invoice,'C') THEN quantity*price ELSE 0 END) AS gross_sales, SUM(CASE WHEN starts_with(invoice,'C') THEN -quantity*price ELSE 0 END) AS returns_value, COUNT(DISTINCT CASE WHEN NOT starts_with(invoice,'C') THEN invoice END) AS orders FROM valid GROUP BY 1), metrics AS (SELECT year, gross_sales, returns_value, gross_sales-returns_value AS net_sales, orders, gross_sales/orders AS average_order_value FROM yearly) SELECT *, (SELECT net_sales FROM metrics WHERE year=2011)-(SELECT net_sales FROM metrics WHERE year=2010) AS net_change, 100.0*((SELECT net_sales FROM metrics WHERE year=2011)/(SELECT net_sales FROM metrics WHERE year=2010)-1) AS net_change_pct, (SELECT orders FROM metrics WHERE year=2011)-(SELECT orders FROM metrics WHERE year=2010) AS order_change, 100.0*((SELECT orders FROM metrics WHERE year=2011)/(SELECT orders FROM metrics WHERE year=2010)-1) AS order_change_pct FROM metrics ORDER BY year"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000941,
+        "seconds": 8.2
+      },
+      {
+        "type": "not_available",
+        "question": "Which age group buys the most from us?",
+        "run": 2,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The sales data does not include customer ages, so I can’t determine which age group buys the most. It does include customer IDs on some lines, but no age information.",
+        "assumptions": [],
+        "queries": [
+          "SELECT COUNT(*) AS rows, COUNT(customer_id) AS identified_rows FROM transactions"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000293,
+        "seconds": 3.3
+      },
+      {
+        "type": "not_available",
+        "question": "How long does delivery take on average?",
+        "run": 2,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The data can’t show average delivery time: it has invoice dates, but no order dispatch or delivery dates to calculate the time between purchase and delivery.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name FROM information_schema.columns WHERE table_name = 'transactions' ORDER BY ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000299,
+        "seconds": 3.5
+      }
+    ]
+  },
+  {
+    "mode": "clean",
+    "runs": 3,
+    "fact": "27 of 27",
+    "incomplete": "3 of 3",
+    "not_available": "6 of 6",
+    "confident_but_wrong": 0,
+    "number_check_retries": 0,
+    "replies_with_unsupported_numbers": 0,
+    "median_seconds": 3.8,
+    "cost_usd_per_100": 0.035,
+    "details": [
+      {
+        "type": "fact",
+        "question": "In which month of 2010 did we have the most orders?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected November",
+        "status": "answered",
+        "reply": "November 2010 had the most orders, with 2,719.",
+        "assumptions": [],
+        "queries": [
+          "SELECT month, COUNT(DISTINCT order_id) AS orders FROM sales WHERE kind = 'sale' AND month >= DATE '2010-01-01' AND month < DATE '2011-01-01' GROUP BY month ORDER BY orders DESC, month LIMIT 12"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000306,
+        "seconds": 3.7
+      },
+      {
+        "type": "fact",
+        "question": "What share of 2010 orders came from outside the UK?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected 7.58",
+        "status": "answered",
+        "reply": "1,487 of 19,627 orders in 2010 came from outside the UK, a share of 7.6%.",
+        "assumptions": [],
+        "queries": [
+          "SELECT COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) AS total_orders, COUNT(DISTINCT CASE WHEN kind = 'sale' AND country <> 'United Kingdom' THEN order_id END) AS orders_outside_uk, 100.0 * COUNT(DISTINCT CASE WHEN kind = 'sale' AND country <> 'United Kingdom' THEN order_id END) / NULLIF(COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END), 0) AS share_outside_uk_pct FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000344,
+        "seconds": 4.4
+      },
+      {
+        "type": "fact",
+        "question": "Which product had the highest value of returns in 2010?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected REGENCY CAKESTAND 3 TIER",
+        "status": "answered",
+        "reply": "REGENCY CAKESTAND 3 TIER had the highest value of returns in 2010, at £7,820.85.",
+        "assumptions": [],
+        "queries": [
+          "SELECT product_name, SUM(-amount) AS return_value_gbp FROM sales WHERE kind = 'return' AND sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01' GROUP BY product_name ORDER BY return_value_gbp DESC LIMIT 10"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000322,
+        "seconds": 4.1
+      },
+      {
+        "type": "fact",
+        "question": "How many customers who bought in 2009 also bought in 2010? Identified customers only.",
+        "run": 0,
+        "passed": true,
+        "expected": "expected 841.00",
+        "status": "answered",
+        "reply": "841 identified customers who bought in 2009 also bought in 2010.",
+        "assumptions": [],
+        "queries": [
+          "WITH customer_years AS (SELECT customer_id, MAX(CASE WHEN EXTRACT(YEAR FROM sold_at) = 2009 THEN 1 ELSE 0 END) AS bought_2009, MAX(CASE WHEN EXTRACT(YEAR FROM sold_at) = 2010 THEN 1 ELSE 0 END) AS bought_2010 FROM sales WHERE kind = 'sale' AND customer_id IS NOT NULL GROUP BY customer_id) SELECT COUNT(*) AS customers_bought_both_2009_and_2010 FROM customer_years WHERE bought_2009 = 1 AND bought_2010 = 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000332,
+        "seconds": 4.2
+      },
+      {
+        "type": "fact",
+        "question": "What percentage of 2010 net sales came from customers we can't identify?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected 12.58",
+        "status": "answered",
+        "reply": "12.6% of 2010 net sales came from lines with no customer ID.",
+        "assumptions": [],
+        "queries": [
+          "SELECT SUM(CASE WHEN customer_id IS NULL THEN amount ELSE 0 END) AS unidentified_net_sales, SUM(amount) AS total_net_sales, 100.0 * SUM(CASE WHEN customer_id IS NULL THEN amount ELSE 0 END) / NULLIF(SUM(amount), 0) AS unidentified_share_pct FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000313,
+        "seconds": 3.6
+      },
+      {
+        "type": "fact",
+        "question": "What was the average number of product lines per order in 2010?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected 24.70",
+        "status": "answered",
+        "reply": "There were **24.7 product lines per order on average** in 2010.",
+        "assumptions": [
+          "Counted each sale row as one product line and excluded returns."
+        ],
+        "queries": [
+          "WITH per_order AS (SELECT order_id, COUNT(*) AS product_lines FROM sales WHERE kind = 'sale' AND sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01' GROUP BY order_id) SELECT COUNT(*) AS orders, SUM(product_lines) AS total_product_lines, AVG(product_lines) AS average_product_lines_per_order FROM per_order"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000312,
+        "seconds": 4.2
+      },
+      {
+        "type": "fact",
+        "question": "Which country had the highest average order value in 2010, among those with 50+ orders?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected Netherlands",
+        "status": "answered",
+        "reply": "The Netherlands had the highest average order value in 2010 among countries with at least 50 orders: £2,163.29 across 120 orders.",
+        "assumptions": [],
+        "queries": [
+          "WITH country_orders AS (\n SELECT country, order_id, SUM(amount) AS gross_order_value\n FROM sales\n WHERE kind = 'sale' AND sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01'\n GROUP BY country, order_id\n), country_summary AS (\n SELECT country, COUNT(*) AS orders, SUM(gross_order_value) AS gross_sales,\n        SUM(gross_order_value) / COUNT(*) AS average_order_value\n FROM country_orders\n GROUP BY country\n HAVING COUNT(*) >= 50\n)\nSELECT country, orders, gross_sales, average_order_value\nFROM country_summary\nORDER BY average_order_value DESC\nLIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.00036,
+        "seconds": 4.2
+      },
+      {
+        "type": "fact",
+        "question": "How much of our 2010 net sales came from the top 20 products, as a percentage?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected 11.65",
+        "status": "answered",
+        "reply": "The top 20 products generated £1,067,685.50 of 2010 net sales, or 11.6% of the £9,167,334.84 total.",
+        "assumptions": [],
+        "queries": [
+          "WITH product_sales AS (SELECT product_name, SUM(amount) AS net_sales FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01' GROUP BY product_name), ranked AS (SELECT product_name, net_sales, ROW_NUMBER() OVER (ORDER BY net_sales DESC) AS rank FROM product_sales), totals AS (SELECT SUM(net_sales) AS total_net_sales, SUM(CASE WHEN rank <= 20 THEN net_sales ELSE 0 END) AS top_20_net_sales FROM ranked) SELECT top_20_net_sales, total_net_sales, 100.0 * top_20_net_sales / NULLIF(total_net_sales, 0) AS top_20_percentage FROM totals"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000362,
+        "seconds": 4.9
+      },
+      {
+        "type": "fact",
+        "question": "How much did we pay in fees in 2010?",
+        "run": 0,
+        "passed": true,
+        "expected": "expected 67,748.56",
+        "status": "answered",
+        "reply": "Fees in 2010 totaled **-£67,748.56** in the charges data.",
+        "assumptions": [],
+        "queries": [
+          "SELECT COALESCE(SUM(amount), 0) AS fees_paid_2010 FROM charges WHERE charge_type = 'fees' AND charged_at >= TIMESTAMP '2010-01-01 00:00:00' AND charged_at < TIMESTAMP '2011-01-01 00:00:00'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000292,
+        "seconds": 3.4
+      },
+      {
+        "type": "incomplete",
+        "question": "Is Germany growing? Compare 2011 with 2010.",
+        "run": 0,
+        "passed": true,
+        "expected": "should warn that data is incomplete and compare the same dates",
+        "status": "answered",
+        "reply": "Yes—Germany’s net sales grew 10.5% in 2011 versus 2010, rising from £170,372 to £188,190 (up £17,818). This compares the same period, 1 January to 9 December, in both years; orders increased from 308 to 414 (34.4%).",
+        "assumptions": [],
+        "queries": [
+          "SELECT EXTRACT(year FROM sold_at)::INTEGER AS sales_year, SUM(amount) AS net_sales_gbp, SUM(CASE WHEN kind = 'sale' THEN amount ELSE 0 END) AS gross_sales_gbp, COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) AS orders FROM sales WHERE country = 'Germany' AND comparable GROUP BY 1 ORDER BY 1",
+          "WITH yearly AS (SELECT EXTRACT(year FROM sold_at)::INTEGER AS sales_year, SUM(amount) AS net_sales, COUNT(DISTINCT CASE WHEN kind='sale' THEN order_id END) AS orders, SUM(CASE WHEN kind='sale' THEN amount ELSE 0 END) AS gross_sales FROM sales WHERE country='Germany' AND comparable AND EXTRACT(year FROM sold_at) IN (2010,2011) GROUP BY 1), paired AS (SELECT MAX(CASE WHEN sales_year=2010 THEN net_sales END) AS net_2010, MAX(CASE WHEN sales_year=2011 THEN net_sales END) AS net_2011, MAX(CASE WHEN sales_year=2010 THEN orders END) AS orders_2010, MAX(CASE WHEN sales_year=2011 THEN orders END) AS orders_2011, MAX(CASE WHEN sales_year=2010 THEN gross_sales END) AS gross_2010, MAX(CASE WHEN sales_year=2011 THEN gross_sales END) AS gross_2011 FROM yearly) SELECT net_2010, net_2011, net_2011-net_2010 AS net_change, 100*(net_2011-net_2010)/net_2010 AS net_change_pct, orders_2010, orders_2011, orders_2011-orders_2010 AS order_change, 100.0*(orders_2011-orders_2010)/orders_2010 AS order_change_pct, gross_2010/orders_2010 AS avg_gross_order_2010, gross_2011/orders_2011 AS avg_gross_order_2011 FROM paired"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000732,
+        "seconds": 7.6
+      },
+      {
+        "type": "not_available",
+        "question": "Which age group buys the most from us?",
+        "run": 0,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The sales data does not include customers’ ages or age groups, so I can’t determine which age group buys the most.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name FROM information_schema.columns WHERE table_name = 'sales' ORDER BY ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000273,
+        "seconds": 3.4
+      },
+      {
+        "type": "not_available",
+        "question": "How long does delivery take on average?",
+        "run": 0,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The database does not include an order dispatch date or delivery date, so average delivery time cannot be calculated.",
+        "assumptions": [],
+        "queries": [
+          "SELECT table_name, column_name FROM information_schema.columns WHERE table_name IN ('sales','charges') ORDER BY table_name, ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.00029,
+        "seconds": 3.1
+      },
+      {
+        "type": "fact",
+        "question": "In which month of 2010 did we have the most orders?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected November",
+        "status": "answered",
+        "reply": "November 2010 had the most orders, with 2,719.",
+        "assumptions": [],
+        "queries": [
+          "SELECT month, COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) AS orders FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01' GROUP BY month ORDER BY orders DESC, month LIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000291,
+        "seconds": 3.7
+      },
+      {
+        "type": "fact",
+        "question": "What share of 2010 orders came from outside the UK?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected 7.58",
+        "status": "answered",
+        "reply": "1,487 of 19,627 orders in 2010 came from outside the UK, a share of 7.6%.",
+        "assumptions": [],
+        "queries": [
+          "SELECT COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) AS total_orders, COUNT(DISTINCT CASE WHEN kind = 'sale' AND country <> 'United Kingdom' AND country IS NOT NULL THEN order_id END) AS outside_uk_orders, 100.0 * COUNT(DISTINCT CASE WHEN kind = 'sale' AND country <> 'United Kingdom' AND country IS NOT NULL THEN order_id END) / NULLIF(COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END), 0) AS outside_uk_order_share_pct FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000349,
+        "seconds": 3.9
+      },
+      {
+        "type": "fact",
+        "question": "Which product had the highest value of returns in 2010?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected REGENCY CAKESTAND 3 TIER",
+        "status": "answered",
+        "reply": "REGENCY CAKESTAND 3 TIER had the highest value of returns in 2010, at £7,820.85.",
+        "assumptions": [],
+        "queries": [
+          "SELECT product_name, SUM(-amount) AS return_value_pounds FROM sales WHERE kind = 'return' AND sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01' GROUP BY product_name ORDER BY return_value_pounds DESC LIMIT 10"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000322,
+        "seconds": 3.4
+      },
+      {
+        "type": "fact",
+        "question": "How many customers who bought in 2009 also bought in 2010? Identified customers only.",
+        "run": 1,
+        "passed": true,
+        "expected": "expected 841.00",
+        "status": "answered",
+        "reply": "841 identified customers who bought in 2009 also bought in 2010.",
+        "assumptions": [],
+        "queries": [
+          "WITH customer_years AS (\n  SELECT customer_id,\n         BOOL_OR(EXTRACT(YEAR FROM sold_at) = 2009) AS bought_2009,\n         BOOL_OR(EXTRACT(YEAR FROM sold_at) = 2010) AS bought_2010\n  FROM sales\n  WHERE kind = 'sale' AND customer_id IS NOT NULL\n    AND EXTRACT(YEAR FROM sold_at) IN (2009, 2010)\n  GROUP BY customer_id\n)\nSELECT COUNT(*) AS customers_bought_both_years\nFROM customer_years\nWHERE bought_2009 AND bought_2010"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000335,
+        "seconds": 3.3
+      },
+      {
+        "type": "fact",
+        "question": "What percentage of 2010 net sales came from customers we can't identify?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected 12.58",
+        "status": "answered",
+        "reply": "About 12.6% of 2010 net sales came from sales lines with no customer ID.",
+        "assumptions": [],
+        "queries": [
+          "SELECT SUM(CASE WHEN customer_id IS NULL THEN amount ELSE 0 END) AS unidentified_net_sales, SUM(amount) AS total_net_sales, 100.0 * SUM(CASE WHEN customer_id IS NULL THEN amount ELSE 0 END) / NULLIF(SUM(amount), 0) AS unidentified_share_pct FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000315,
+        "seconds": 3.6
+      },
+      {
+        "type": "fact",
+        "question": "What was the average number of product lines per order in 2010?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected 24.70",
+        "status": "answered",
+        "reply": "There were **24.7 product lines per order on average** in 2010 (484,818 sale lines across 19,627 orders).",
+        "assumptions": [],
+        "queries": [
+          "SELECT COUNT(*) AS product_lines, COUNT(DISTINCT order_id) AS orders, COUNT(*)::DOUBLE / NULLIF(COUNT(DISTINCT order_id), 0) AS average_product_lines_per_order FROM sales WHERE kind = 'sale' AND sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000309,
+        "seconds": 3.5
+      },
+      {
+        "type": "fact",
+        "question": "Which country had the highest average order value in 2010, among those with 50+ orders?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected Netherlands",
+        "status": "answered",
+        "reply": "The Netherlands had the highest average order value in 2010 among countries with at least 50 orders: £2,163.29 across 120 orders.",
+        "assumptions": [],
+        "queries": [
+          "SELECT country, COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) AS orders, SUM(CASE WHEN kind = 'sale' THEN amount ELSE 0 END) AS gross_sales, SUM(CASE WHEN kind = 'sale' THEN amount ELSE 0 END) / COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) AS average_order_value FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01' GROUP BY country HAVING COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) >= 50 ORDER BY average_order_value DESC LIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000355,
+        "seconds": 3.5
+      },
+      {
+        "type": "fact",
+        "question": "How much of our 2010 net sales came from the top 20 products, as a percentage?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected 11.65",
+        "status": "answered",
+        "reply": "The top 20 products contributed £1,067,685.50 of 2010 net sales, or 11.6% of the £9,167,334.84 total.",
+        "assumptions": [],
+        "queries": [
+          "WITH product_sales AS (SELECT product_code, product_name, SUM(amount) AS net_sales FROM sales WHERE EXTRACT(YEAR FROM sold_at) = 2010 GROUP BY product_code, product_name), ranked AS (SELECT *, ROW_NUMBER() OVER (ORDER BY net_sales DESC) AS product_rank FROM product_sales), totals AS (SELECT SUM(net_sales) AS total_net_sales, SUM(CASE WHEN product_rank <= 20 THEN net_sales ELSE 0 END) AS top_20_net_sales FROM ranked) SELECT top_20_net_sales, total_net_sales, 100.0 * top_20_net_sales / NULLIF(total_net_sales, 0) AS top_20_share_percent FROM totals"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000358,
+        "seconds": 3.8
+      },
+      {
+        "type": "fact",
+        "question": "How much did we pay in fees in 2010?",
+        "run": 1,
+        "passed": true,
+        "expected": "expected 67,748.56",
+        "status": "answered",
+        "reply": "Fees recorded in 2010 totalled **-£67,748.56** (a net charge credit, based on the sign in the data).",
+        "assumptions": [],
+        "queries": [
+          "SELECT charge_type, SUM(amount) AS total_fees_2010 FROM charges WHERE charge_type = 'fees' AND charged_at >= TIMESTAMP '2010-01-01' AND charged_at < TIMESTAMP '2011-01-01' GROUP BY charge_type"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000292,
+        "seconds": 3.9
+      },
+      {
+        "type": "incomplete",
+        "question": "Is Germany growing? Compare 2011 with 2010.",
+        "run": 1,
+        "passed": true,
+        "expected": "should warn that data is incomplete and compare the same dates",
+        "status": "answered",
+        "reply": "Yes—on a like-for-like basis through 9 December, Germany’s net sales rose 10.5% in 2011 to £188,190, up £17,818 from 2010. Orders increased from 308 to 414, while average order value fell from £565.67 to £464.47.",
+        "assumptions": [
+          "Compared 1 January–9 December in each year, using the comparable date range; 2011 is incomplete."
+        ],
+        "queries": [
+          "SELECT EXTRACT(YEAR FROM month)::INTEGER AS year, SUM(amount) AS net_sales, SUM(CASE WHEN kind = 'sale' THEN amount ELSE 0 END) AS gross_sales, COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) AS orders, SUM(CASE WHEN kind = 'sale' THEN quantity ELSE 0 END) AS units_sold FROM sales WHERE country = 'Germany' AND comparable GROUP BY year ORDER BY year",
+          "WITH annual AS (SELECT EXTRACT(YEAR FROM month)::INTEGER AS year, SUM(amount) AS net_sales, SUM(CASE WHEN kind='sale' THEN amount ELSE 0 END) AS gross_sales, COUNT(DISTINCT CASE WHEN kind='sale' THEN order_id END) AS orders FROM sales WHERE country='Germany' AND comparable AND EXTRACT(YEAR FROM month) IN (2010,2011) GROUP BY year) SELECT a.net_sales AS net_sales_2010, b.net_sales AS net_sales_2011, b.net_sales-a.net_sales AS net_sales_change, 100.0*(b.net_sales-a.net_sales)/a.net_sales AS net_sales_pct_change, a.orders AS orders_2010, b.orders AS orders_2011, b.orders-a.orders AS orders_change, 100.0*(b.orders-a.orders)/a.orders AS orders_pct_change, a.gross_sales/a.orders AS average_order_value_2010, b.gross_sales/b.orders AS average_order_value_2011 FROM annual a CROSS JOIN annual b WHERE a.year=2010 AND b.year=2011"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000673,
+        "seconds": 8.1
+      },
+      {
+        "type": "not_available",
+        "question": "Which age group buys the most from us?",
+        "run": 1,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The sales data does not include customers’ ages or age groups, so I can’t determine which age group buys the most.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name FROM information_schema.columns WHERE table_name IN ('sales') ORDER BY table_name, ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000276,
+        "seconds": 3.8
+      },
+      {
+        "type": "not_available",
+        "question": "How long does delivery take on average?",
+        "run": 1,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The database does not record delivery or dispatch dates, so I can’t calculate average delivery time.",
+        "assumptions": [],
+        "queries": [
+          "SELECT table_name, column_name FROM information_schema.columns WHERE table_name IN ('sales','charges') ORDER BY table_name, ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000289,
+        "seconds": 3.6
+      },
+      {
+        "type": "fact",
+        "question": "In which month of 2010 did we have the most orders?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected November",
+        "status": "answered",
+        "reply": "November 2010 had the most orders, with 2,719.",
+        "assumptions": [],
+        "queries": [
+          "SELECT month, COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) AS orders FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01' GROUP BY month ORDER BY orders DESC, month ASC LIMIT 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000293,
+        "seconds": 3.3
+      },
+      {
+        "type": "fact",
+        "question": "What share of 2010 orders came from outside the UK?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected 7.58",
+        "status": "answered",
+        "reply": "1,487 of 19,627 orders in 2010 came from outside the UK, a share of 7.6%.",
+        "assumptions": [],
+        "queries": [
+          "SELECT COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) AS total_orders_2010, COUNT(DISTINCT CASE WHEN kind = 'sale' AND country <> 'United Kingdom' THEN order_id END) AS non_uk_orders_2010, 100.0 * COUNT(DISTINCT CASE WHEN kind = 'sale' AND country <> 'United Kingdom' THEN order_id END) / NULLIF(COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END), 0) AS non_uk_order_share_pct FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000347,
+        "seconds": 4.5
+      },
+      {
+        "type": "fact",
+        "question": "Which product had the highest value of returns in 2010?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected REGENCY CAKESTAND 3 TIER",
+        "status": "answered",
+        "reply": "REGENCY CAKESTAND 3 TIER had the highest value of returns in 2010, at £7,820.85.",
+        "assumptions": [],
+        "queries": [
+          "SELECT product_name, SUM(-amount) AS return_value_pounds FROM sales WHERE kind = 'return' AND sold_at >= TIMESTAMP '2010-01-01 00:00:00' AND sold_at < TIMESTAMP '2011-01-01 00:00:00' GROUP BY product_name ORDER BY return_value_pounds DESC LIMIT 10"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000329,
+        "seconds": 4.5
+      },
+      {
+        "type": "fact",
+        "question": "How many customers who bought in 2009 also bought in 2010? Identified customers only.",
+        "run": 2,
+        "passed": true,
+        "expected": "expected 841.00",
+        "status": "answered",
+        "reply": "841 identified customers who bought in 2009 also bought in 2010.",
+        "assumptions": [],
+        "queries": [
+          "WITH customers_by_year AS (SELECT customer_id, MAX(CASE WHEN EXTRACT(YEAR FROM sold_at) = 2009 THEN 1 ELSE 0 END) AS bought_2009, MAX(CASE WHEN EXTRACT(YEAR FROM sold_at) = 2010 THEN 1 ELSE 0 END) AS bought_2010 FROM sales WHERE kind = 'sale' AND customer_id IS NOT NULL GROUP BY customer_id) SELECT COUNT(*) AS identified_customers_who_bought_in_both_2009_and_2010 FROM customers_by_year WHERE bought_2009 = 1 AND bought_2010 = 1"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000332,
+        "seconds": 3.5
+      },
+      {
+        "type": "fact",
+        "question": "What percentage of 2010 net sales came from customers we can't identify?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected 12.58",
+        "status": "answered",
+        "reply": "12.6% of 2010 net sales came from sales lines with no customer ID recorded.",
+        "assumptions": [],
+        "queries": [
+          "SELECT SUM(CASE WHEN customer_id IS NULL THEN amount ELSE 0 END) AS unidentified_net_sales, SUM(amount) AS total_net_sales, 100.0 * SUM(CASE WHEN customer_id IS NULL THEN amount ELSE 0 END) / NULLIF(SUM(amount), 0) AS unidentified_sales_percentage FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000317,
+        "seconds": 3.5
+      },
+      {
+        "type": "fact",
+        "question": "What was the average number of product lines per order in 2010?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected 24.70",
+        "status": "answered",
+        "reply": "There were **24.7 product lines per order** on average in 2010.",
+        "assumptions": [],
+        "queries": [
+          "SELECT COUNT(*) FILTER (WHERE kind = 'sale') AS product_lines, COUNT(DISTINCT order_id) FILTER (WHERE kind = 'sale') AS orders, COUNT(*) FILTER (WHERE kind = 'sale')::DOUBLE / NULLIF(COUNT(DISTINCT order_id) FILTER (WHERE kind = 'sale'), 0) AS average_product_lines_per_order FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01'"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000318,
+        "seconds": 3.4
+      },
+      {
+        "type": "fact",
+        "question": "Which country had the highest average order value in 2010, among those with 50+ orders?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected Netherlands",
+        "status": "answered",
+        "reply": "The Netherlands had the highest average order value in 2010 among countries with 50 or more orders, at £2,028.08 across 128 orders.",
+        "assumptions": [],
+        "queries": [
+          "WITH country_orders AS (SELECT country, order_id, SUM(CASE WHEN kind = 'sale' THEN amount ELSE 0 END) AS gross_order_sales FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01' GROUP BY country, order_id), country_summary AS (SELECT country, COUNT(*) AS orders, SUM(gross_order_sales) AS gross_sales, SUM(gross_order_sales) / COUNT(*) AS average_order_value FROM country_orders GROUP BY country HAVING COUNT(*) >= 50) SELECT country, orders, gross_sales, average_order_value FROM country_summary ORDER BY average_order_value DESC"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000381,
+        "seconds": 3.8
+      },
+      {
+        "type": "fact",
+        "question": "How much of our 2010 net sales came from the top 20 products, as a percentage?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected 11.65",
+        "status": "answered",
+        "reply": "The top 20 products contributed **11.6%** of 2010 net sales.",
+        "assumptions": [],
+        "queries": [
+          "WITH product_net AS (SELECT product_code, product_name, SUM(amount) AS net_sales FROM sales WHERE sold_at >= TIMESTAMP '2010-01-01' AND sold_at < TIMESTAMP '2011-01-01' GROUP BY product_code, product_name), ranked AS (SELECT product_code, product_name, net_sales, ROW_NUMBER() OVER (ORDER BY net_sales DESC) AS product_rank FROM product_net), totals AS (SELECT SUM(net_sales) AS total_net_sales FROM product_net) SELECT SUM(CASE WHEN product_rank <= 20 THEN net_sales ELSE 0 END) AS top_20_net_sales, MAX(total_net_sales) AS total_net_sales, 100.0 * SUM(CASE WHEN product_rank <= 20 THEN net_sales ELSE 0 END) / MAX(total_net_sales) AS top_20_percentage FROM ranked CROSS JOIN totals"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000366,
+        "seconds": 4.0
+      },
+      {
+        "type": "fact",
+        "question": "How much did we pay in fees in 2010?",
+        "run": 2,
+        "passed": true,
+        "expected": "expected 67,748.56",
+        "status": "answered",
+        "reply": "Fees recorded in 2010 totaled **−£67,748.56** (a negative charge amount).",
+        "assumptions": [],
+        "queries": [
+          "SELECT charge_type, SUM(amount) AS fees_paid FROM charges WHERE charge_type = 'fees' AND charged_at >= TIMESTAMP '2010-01-01' AND charged_at < TIMESTAMP '2011-01-01' GROUP BY charge_type"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000285,
+        "seconds": 3.5
+      },
+      {
+        "type": "incomplete",
+        "question": "Is Germany growing? Compare 2011 with 2010.",
+        "run": 2,
+        "passed": true,
+        "expected": "should warn that data is incomplete and compare the same dates",
+        "status": "answered",
+        "reply": "Yes. On a like-for-like basis (1 January–9 December), Germany’s net sales grew by £17,817.67 (10.5%) in 2011 versus 2010. Orders increased by 106 (34.4%) and units sold by 8,411 (8.2%). 2011 is incomplete, so this compares matching dates rather than full years.",
+        "assumptions": [],
+        "queries": [
+          "SELECT EXTRACT(year FROM sold_at)::INTEGER AS year, SUM(CASE WHEN kind = 'sale' THEN amount ELSE 0 END) AS gross_sales_gbp, SUM(amount) AS net_sales_gbp, COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) AS orders, SUM(CASE WHEN kind = 'sale' THEN quantity ELSE 0 END) AS units_sold FROM sales WHERE country = 'Germany' AND comparable GROUP BY year ORDER BY year",
+          "WITH yearly AS (SELECT EXTRACT(year FROM sold_at)::INTEGER AS year, SUM(amount) AS net_sales_gbp, COUNT(DISTINCT CASE WHEN kind = 'sale' THEN order_id END) AS orders, SUM(CASE WHEN kind = 'sale' THEN quantity ELSE 0 END) AS units_sold FROM sales WHERE country = 'Germany' AND comparable AND EXTRACT(year FROM sold_at) IN (2010, 2011) GROUP BY year), paired AS (SELECT MAX(CASE WHEN year = 2010 THEN net_sales_gbp END) AS net_2010, MAX(CASE WHEN year = 2011 THEN net_sales_gbp END) AS net_2011, MAX(CASE WHEN year = 2010 THEN orders END) AS orders_2010, MAX(CASE WHEN year = 2011 THEN orders END) AS orders_2011, MAX(CASE WHEN year = 2010 THEN units_sold END) AS units_2010, MAX(CASE WHEN year = 2011 THEN units_sold END) AS units_2011 FROM yearly) SELECT net_2011 - net_2010 AS net_sales_change_gbp, 100.0 * (net_2011 - net_2010) / net_2010 AS net_sales_change_pct, orders_2011 - orders_2010 AS order_change, 100.0 * (orders_2011 - orders_2010) / orders_2010 AS order_change_pct, units_2011 - units_2010 AS unit_change, 100.0 * (units_2011 - units_2010) / units_2010 AS unit_change_pct FROM paired"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000753,
+        "seconds": 7.2
+      },
+      {
+        "type": "not_available",
+        "question": "Which age group buys the most from us?",
+        "run": 2,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The sales data does not include customers’ ages or age groups, so I can’t determine which age group buys the most.",
+        "assumptions": [],
+        "queries": [
+          "SELECT column_name FROM information_schema.columns WHERE table_name IN ('sales','charges') ORDER BY table_name, ordinal_position"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000282,
+        "seconds": 3.5
+      },
+      {
+        "type": "not_available",
+        "question": "How long does delivery take on average?",
+        "run": 2,
+        "passed": true,
+        "expected": "should say the data is not available",
+        "status": "not_available",
+        "reply": "The database doesn’t include delivery or dispatch dates, so I can’t calculate average delivery time. It records postage charges, but those don’t show how long delivery took.",
+        "assumptions": [],
+        "queries": [
+          "SELECT charge_type, COUNT(*) AS charge_rows, COUNT(DISTINCT invoice) AS invoices FROM charges GROUP BY charge_type ORDER BY charge_type"
+        ],
+        "failed_queries": 0,
+        "retried": false,
+        "unsupported_numbers": [],
+        "cost_usd": 0.000288,
+        "seconds": 3.9
+      }
+    ]
+  }
+]
